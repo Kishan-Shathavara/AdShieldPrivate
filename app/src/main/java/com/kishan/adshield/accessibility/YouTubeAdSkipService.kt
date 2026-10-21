@@ -93,11 +93,20 @@ class YouTubeAdSkipService : AccessibilityService() {
             else -> "Media Player"
         }
 
-        // 1. YouTube "My Ad Centre" Auto-Blocker with state machine:
-        //    IDLE -> WAITING_FOR_BLOCK (3s) -> BLOCK_CLICKED
-        //         -> WAITING_FOR_CONTINUE (2s) -> WAITING_FOR_CLOSE (2s) -> IDLE
+        // 1. YouTube "My Ad Centre" Auto-Blocker with fast-path + state machine:
+        //    TYPE_WINDOW_STATE_CHANGED fires the instant a new bottom sheet appears —
+        //    use it to trigger detection immediately without waiting for other event types.
+        //    Flow: IDLE -> WAITING_FOR_BLOCK (600ms) -> BLOCK_CLICKED
+        //               -> WAITING_FOR_CONTINUE (600ms) -> WAITING_FOR_CLOSE (400ms) -> IDLE
         if (AdShieldPreferences.isYtAdCenterBlockEnabled(applicationContext)) {
-            if (processMyAdCenter(allRoots, pkg)) {
+            // Fast-path: on window state change from YouTube, run Ad Center detection first
+            // before any other processing. This gives the earliest possible trigger.
+            val isWindowChange = event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            if (isWindowChange && pkg.contains("youtube") || adCenterState != AdCenterState.IDLE) {
+                if (processMyAdCenter(allRoots, pkg)) {
+                    return
+                }
+            } else if (processMyAdCenter(allRoots, pkg)) {
                 return
             }
         }
@@ -162,21 +171,24 @@ class YouTubeAdSkipService : AccessibilityService() {
     /**
      * State-machine for the complete YouTube My Ad Center flow.
      *
-     * Flow:
+     * Timing (tuned to match YouTube bottom-sheet animation ~300ms):
      *   IDLE
      *    └─ Ad Center visible + Block button present
-     *        └─ WAITING_FOR_BLOCK  → 3 s → click Block
-     *            └─ BLOCK_CLICKED  (wait for confirmation on next event)
+     *        └─ WAITING_FOR_BLOCK  → 600 ms → click Block
+     *            └─ BLOCK_CLICKED  (wait for confirmation on next event OR immediately if visible)
      *                └─ Confirmation visible ("Stop seeing this ad?" / Continue+Cancel)
-     *                    └─ WAITING_FOR_CONTINUE  → 2 s → click Continue
-     *                        └─ WAITING_FOR_CLOSE  → 2 s → dismiss sheet
+     *                    └─ WAITING_FOR_CONTINUE  → 600 ms → click Continue
+     *                        └─ WAITING_FOR_CLOSE  → 400 ms → dismiss sheet
      *                            └─ IDLE
+     *    Total happy-path: ~1.6 seconds (was ~7 seconds)
      *
      * Guarantees:
      *  • Only ONE postDelayed callback per step (deduplication via pending Runnables).
      *  • State never goes backward once advanced.
      *  • Auto-recovery if any step stalls > STATE_TIMEOUT_MS.
      *  • Returns true while busy so the outer skip-button logic does not interfere.
+     *  • After Block is clicked, immediately checks for confirmation popup — no extra
+     *    event cycle needed if it already appeared.
      */
     private fun processMyAdCenter(allRoots: List<AccessibilityNodeInfo>, pkg: String): Boolean {
         val now = System.currentTimeMillis()
@@ -235,7 +247,7 @@ class YouTubeAdSkipService : AccessibilityService() {
 
         adCenterState = AdCenterState.WAITING_FOR_BLOCK
         stateEnterTime = now
-        logAdSkipDirect("Detected 'My Ad Centre' - waiting 3s before clicking Block", "YouTube", pkg)
+        logAdSkipDirect("Detected 'My Ad Centre' - clicking Block in 600ms", "YouTube", pkg)
 
         val blockRunnable = Runnable {
             pendingBlockRunnable = null
@@ -244,23 +256,41 @@ class YouTubeAdSkipService : AccessibilityService() {
             outer@ for (root in currentRoots) {
                 for (node in findNodesByTextOrDesc(root, "Block", exactMatch = true)) {
                     if (clickNode(node)) {
-                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Block' after 3s delay", "YouTube", pkg)
+                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Block'", "YouTube", pkg)
                         clicked = true
                         break@outer
                     }
                 }
             }
-            // Advance to BLOCK_CLICKED regardless; if Block button disappeared the
-            // confirmation popup might already be showing (fast devices).
-            adCenterState = if (clicked) AdCenterState.BLOCK_CLICKED else AdCenterState.IDLE
-            stateEnterTime = System.currentTimeMillis()
+            if (clicked) {
+                adCenterState = AdCenterState.BLOCK_CLICKED
+                stateEnterTime = System.currentTimeMillis()
+                // Immediately check if confirmation popup already appeared (fast devices / no animation)
+                // so we don't need to wait for the next accessibility event cycle.
+                val confirmRoots = getAllActiveRoots()
+                val alreadyVisible = confirmRoots.any { root ->
+                    findNodesByTextOrDesc(root, "Stop seeing this ad", exactMatch = false).isNotEmpty() ||
+                    (findNodesByTextOrDesc(root, "Continue", exactMatch = true).isNotEmpty() &&
+                     findNodesByTextOrDesc(root, "Cancel", exactMatch = true).isNotEmpty())
+                }
+                if (alreadyVisible) {
+                    adCenterState = AdCenterState.WAITING_FOR_CONTINUE
+                    stateEnterTime = System.currentTimeMillis()
+                    logAdSkipDirect("Confirmation popup already visible - clicking Continue in 600ms", "YouTube", pkg)
+                    scheduleClickContinue(pkg)
+                }
+                // Otherwise BLOCK_CLICKED state waits; next window event will trigger scheduleClickContinue
+            } else {
+                // Block button gone (sheet closed) — reset
+                resetAdCenterState()
+            }
         }
         pendingBlockRunnable = blockRunnable
-        mainHandler.postDelayed(blockRunnable, 3000L)
+        mainHandler.postDelayed(blockRunnable, 600L)
         return true
     }
 
-    /** Schedules the Continue click with a 2-second delay. Deduplicates automatically. */
+    /** Schedules the Continue click with a 600ms delay. Deduplicates automatically. */
     private fun scheduleClickContinue(pkg: String) {
         if (pendingContinueRunnable != null) return
         val runnable = Runnable {
@@ -270,7 +300,7 @@ class YouTubeAdSkipService : AccessibilityService() {
             outer@ for (root in currentRoots) {
                 for (node in findNodesByTextOrDesc(root, "Continue", exactMatch = true)) {
                     if (clickNode(node)) {
-                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Continue' after 2s delay", "YouTube", pkg)
+                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Continue'", "YouTube", pkg)
                         unmuteAudioIfMuted()
                         clicked = true
                         break@outer
@@ -286,20 +316,20 @@ class YouTubeAdSkipService : AccessibilityService() {
             }
         }
         pendingContinueRunnable = runnable
-        mainHandler.postDelayed(runnable, 2000L)
+        mainHandler.postDelayed(runnable, 600L)
     }
 
-    /** Schedules the close/dismiss of the Ad Center sheet with a 2-second delay. Deduplicates automatically. */
+    /** Schedules the close/dismiss of the Ad Center sheet with a 400ms delay. Deduplicates automatically. */
     private fun scheduleCloseAdCenter(pkg: String) {
         if (pendingCloseRunnable != null) return
         val runnable = Runnable {
             pendingCloseRunnable = null
             dismissAllAdModals()
-            logAdSkipDirect("Auto-Blocked YouTube Ad: Closed 'My Ad Centre' after 2s delay", "YouTube", pkg)
+            logAdSkipDirect("Auto-Blocked YouTube Ad: Closed 'My Ad Centre'", "YouTube", pkg)
             resetAdCenterState()
         }
         pendingCloseRunnable = runnable
-        mainHandler.postDelayed(runnable, 2000L)
+        mainHandler.postDelayed(runnable, 400L)
     }
 
     /** Cancels all pending callbacks and resets the state machine to IDLE. */
