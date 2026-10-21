@@ -105,8 +105,8 @@ fun AdShieldApp() {
     val ytSkippedCount by dao.getYtSkippedCount().collectAsState(initial = 0)
     val customRules by dao.getAllRules().collectAsState(initial = emptyList())
     val blocklistSources by dao.getAllSources().collectAsState(initial = emptyList())
-    val topBlockedDomains by dao.getTopBlockedDomains(5).collectAsState(initial = emptyList())
-    val topTrackingApps by dao.getTopTrackingApps(5).collectAsState(initial = emptyList())
+    val topBlockedDomains by dao.getTopBlockedDomains().collectAsState(initial = emptyList())
+    val topTrackingApps by dao.getTopTrackingApps().collectAsState(initial = emptyList())
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
@@ -416,7 +416,7 @@ fun DashboardTab(
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.QueryStats, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.BarChart, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Top Blocked Ad & Telemetry Endpoints", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0), style = MaterialTheme.typography.titleSmall)
                         }
@@ -429,7 +429,7 @@ fun DashboardTab(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 LinearProgressIndicator(
-                                    progress = { stat.count / maxCount },
+                                    progress = (stat.count / maxCount).coerceIn(0f, 1f),
                                     modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
                                     color = Color(0xFF00E5FF),
                                     trackColor = Color(0xFF1E293B)
@@ -447,7 +447,7 @@ fun DashboardTab(
                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.SecurityUpdateWarning, contentDescription = null, tint = Color(0xFF7C4DFF), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF7C4DFF), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Most Intrusive Apps on Device", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0), style = MaterialTheme.typography.titleSmall)
                         }
@@ -460,7 +460,7 @@ fun DashboardTab(
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 LinearProgressIndicator(
-                                    progress = { stat.count / maxAppCount },
+                                    progress = (stat.count / maxAppCount).coerceIn(0f, 1f),
                                     modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
                                     color = Color(0xFF7C4DFF),
                                     trackColor = Color(0xFF1E293B)
@@ -1030,11 +1030,12 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
             val pm = context.packageManager
             val packages = pm.getInstalledPackages(0)
             val list = packages.mapNotNull { pkg ->
-                val isSystem = (pkg.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                val appInfo = pkg.applicationInfo ?: return@mapNotNull null
+                val isSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
                 val hasLaunchIntent = pm.getLaunchIntentForPackage(pkg.packageName) != null
                 if (hasLaunchIntent || !isSystem) {
                     InstalledAppItem(
-                        name = pm.getApplicationLabel(pkg.applicationInfo).toString(),
+                        name = pm.getApplicationLabel(appInfo).toString(),
                         packageName = pkg.packageName,
                         isBypassed = bypassedSet.contains(pkg.packageName)
                     )

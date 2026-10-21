@@ -96,11 +96,11 @@ interface AdShieldDao {
     suspend fun updateSourceRuleCount(url: String, count: Int, timestamp: Long)
 
     // Visual Analytics & Top Tracking Apps
-    @Query("SELECT domain, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 GROUP BY domain ORDER BY count DESC LIMIT :limit")
-    fun getTopBlockedDomains(limit: Int = 5): Flow<List<DomainStat>>
+    @Query("SELECT domain, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 GROUP BY domain ORDER BY count DESC LIMIT 5")
+    fun getTopBlockedDomains(): Flow<List<DomainStat>>
 
-    @Query("SELECT appName, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 AND appName != 'Android System' GROUP BY appName ORDER BY count DESC LIMIT :limit")
-    fun getTopTrackingApps(limit: Int = 5): Flow<List<AppStat>>
+    @Query("SELECT appName, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 AND appName != 'Android System' GROUP BY appName ORDER BY count DESC LIMIT 5")
+    fun getTopTrackingApps(): Flow<List<AppStat>>
 }
 
 @Database(entities = [DnsLog::class, CustomRule::class, BlocklistSource::class], version = 3, exportSchema = false)

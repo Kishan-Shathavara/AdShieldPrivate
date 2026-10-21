@@ -55,22 +55,26 @@ class AdShieldTileService : TileService() {
                 updateTileState(true)
             } else {
                 // Requires VPN dialog permission: launch MainActivity
-                val mainIntent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    // API 34+
-                    startActivityAndCollapse(
-                        android.app.PendingIntent.getActivity(
-                            this, 0, mainIntent,
-                            android.app.PendingIntent.FLAG_IMMUTABLE
-                        )
-                    )
-                } else {
-                    @Suppress("DEPRECATION")
-                    startActivityAndCollapse(mainIntent)
-                }
+                launchMainActivityFromTile()
             }
+        }
+    }
+
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated", "NewApi")
+    @Suppress("DEPRECATION")
+    private fun launchMainActivityFromTile() {
+        val mainIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // API 34+
+            val pendingIntent = android.app.PendingIntent.getActivity(
+                this, 0, mainIntent,
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            startActivityAndCollapse(pendingIntent)
+        } else {
+            startActivityAndCollapse(mainIntent)
         }
     }
 
