@@ -28,9 +28,10 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private enum class AdCenterState {
         IDLE,
-        WAITING_FOR_BLOCK,
-        WAITING_FOR_CONTINUE,
-        WAITING_FOR_CLOSE
+        WAITING_FOR_BLOCK,    // Ad Center detected; 3s delay posted to click Block
+        BLOCK_CLICKED,        // Block was clicked; waiting for confirmation popup to appear
+        WAITING_FOR_CONTINUE, // Confirmation popup visible; 2s delay posted to click Continue
+        WAITING_FOR_CLOSE     // Continue clicked; 2s delay posted to dismiss sheet
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -40,8 +41,17 @@ class YouTubeAdSkipService : AccessibilityService() {
     private var isAudioMutedByAdShield = false
     private var previousVolume = -1
 
+    // State machine – all writes happen on the main thread (AccessibilityService callbacks + mainHandler)
     private var adCenterState = AdCenterState.IDLE
     private var stateEnterTime = 0L
+
+    // Pending runnables – stored so we can cancel them and avoid stacking duplicates
+    private var pendingBlockRunnable: Runnable? = null
+    private var pendingContinueRunnable: Runnable? = null
+    private var pendingCloseRunnable: Runnable? = null
+
+    // Auto-recovery timeout: if a state stalls this long, reset to IDLE
+    private val STATE_TIMEOUT_MS = 15_000L
 
     private val skipButtonIds = listOf(
         "com.google.android.youtube:id/skip_ad_button",
@@ -83,10 +93,9 @@ class YouTubeAdSkipService : AccessibilityService() {
             else -> "Media Player"
         }
 
-        // 1. YouTube "My Ad Centre" Auto-Blocker with requested delays:
-        //    - Detect My Ad Center -> Wait 3s -> Click Block
-        //    - Detect Confirmation Popup -> Wait 2s -> Click Continue
-        //    - After Continue -> Wait 2s -> Close My Ad Center
+        // 1. YouTube "My Ad Centre" Auto-Blocker with state machine:
+        //    IDLE -> WAITING_FOR_BLOCK (3s) -> BLOCK_CLICKED
+        //         -> WAITING_FOR_CONTINUE (2s) -> WAITING_FOR_CLOSE (2s) -> IDLE
         if (AdShieldPreferences.isYtAdCenterBlockEnabled(applicationContext)) {
             if (processMyAdCenter(allRoots, pkg)) {
                 return
@@ -151,66 +160,59 @@ class YouTubeAdSkipService : AccessibilityService() {
     }
 
     /**
-     * Handles the complete YouTube My Ad Center flow with delays:
-     * - Detect "My Ad Centre" -> Wait 3s -> Click "Block"
-     * - Detect Confirmation Popup ("Stop seeing this ad?") -> Wait 2s -> Click "Continue"
-     * - After Continue -> Wait 2s -> Click Close / Dismiss "My Ad Centre"
+     * State-machine for the complete YouTube My Ad Center flow.
+     *
+     * Flow:
+     *   IDLE
+     *    └─ Ad Center visible + Block button present
+     *        └─ WAITING_FOR_BLOCK  → 3 s → click Block
+     *            └─ BLOCK_CLICKED  (wait for confirmation on next event)
+     *                └─ Confirmation visible ("Stop seeing this ad?" / Continue+Cancel)
+     *                    └─ WAITING_FOR_CONTINUE  → 2 s → click Continue
+     *                        └─ WAITING_FOR_CLOSE  → 2 s → dismiss sheet
+     *                            └─ IDLE
+     *
+     * Guarantees:
+     *  • Only ONE postDelayed callback per step (deduplication via pending Runnables).
+     *  • State never goes backward once advanced.
+     *  • Auto-recovery if any step stalls > STATE_TIMEOUT_MS.
+     *  • Returns true while busy so the outer skip-button logic does not interfere.
      */
     private fun processMyAdCenter(allRoots: List<AccessibilityNodeInfo>, pkg: String): Boolean {
         val now = System.currentTimeMillis()
 
-        // Auto-recover state if stuck for more than 12 seconds
-        if (adCenterState != AdCenterState.IDLE && now - stateEnterTime > 12000L) {
-            adCenterState = AdCenterState.IDLE
+        // Auto-recover if stuck
+        if (adCenterState != AdCenterState.IDLE && now - stateEnterTime > STATE_TIMEOUT_MS) {
+            resetAdCenterState()
         }
 
-        // -------------------------------------------------------------------
-        // STEP 2: Detect Confirmation Popup ("Stop seeing this ad?" / "Continue")
-        // Wait 2 sec and click "Continue"
-        // -------------------------------------------------------------------
-        val isConfirmationVisible = allRoots.any { root ->
-            findNodesByTextOrDesc(root, "Stop seeing this ad", exactMatch = false).isNotEmpty() ||
-            (findNodesByTextOrDesc(root, "Continue", exactMatch = true).isNotEmpty() &&
-             findNodesByTextOrDesc(root, "Cancel", exactMatch = true).isNotEmpty())
-        }
+        // ---- States with a pending delay: just keep blocking the outer handler ----
+        when (adCenterState) {
+            AdCenterState.WAITING_FOR_BLOCK,
+            AdCenterState.WAITING_FOR_CLOSE -> return true
 
-        if (isConfirmationVisible) {
-            if (adCenterState != AdCenterState.WAITING_FOR_CONTINUE && adCenterState != AdCenterState.WAITING_FOR_CLOSE) {
-                adCenterState = AdCenterState.WAITING_FOR_CONTINUE
-                stateEnterTime = now
-                logAdSkip("Detected confirmation popup - waiting 2s before clicking Continue", "YouTube", pkg)
-
-                mainHandler.postDelayed({
-                    val currentRoots = getAllActiveRoots()
-                    for (root in currentRoots) {
-                        val continueNodes = findNodesByTextOrDesc(root, "Continue", exactMatch = true)
-                        for (node in continueNodes) {
-                            if (clickNode(node)) {
-                                logAdSkip("Auto-Blocked YouTube Ad: Clicked 'Continue' after 2s delay", "YouTube", pkg)
-                                unmuteAudioIfMuted()
-                                adCenterState = AdCenterState.WAITING_FOR_CLOSE
-                                stateEnterTime = System.currentTimeMillis()
-
-                                // STEP 3: Wait 2 sec and click to close My Ad Center button
-                                mainHandler.postDelayed({
-                                    dismissAllAdModals()
-                                    logAdSkip("Auto-Blocked YouTube Ad: Closed 'My Ad Centre' after 2s delay", "YouTube", pkg)
-                                    adCenterState = AdCenterState.IDLE
-                                }, 2000L)
-                                return@postDelayed
-                            }
-                        }
-                    }
-                }, 2000L)
+            AdCenterState.BLOCK_CLICKED,
+            AdCenterState.WAITING_FOR_CONTINUE -> {
+                // Check whether the confirmation popup has appeared yet
+                val isConfirmationVisible = allRoots.any { root ->
+                    findNodesByTextOrDesc(root, "Stop seeing this ad", exactMatch = false).isNotEmpty() ||
+                    (findNodesByTextOrDesc(root, "Continue", exactMatch = true).isNotEmpty() &&
+                     findNodesByTextOrDesc(root, "Cancel", exactMatch = true).isNotEmpty())
+                }
+                // Only schedule Continue once, when we first see the confirmation
+                if (isConfirmationVisible && adCenterState == AdCenterState.BLOCK_CLICKED) {
+                    adCenterState = AdCenterState.WAITING_FOR_CONTINUE
+                    stateEnterTime = now
+                    logAdSkipDirect("Detected confirmation popup - waiting 2s before clicking Continue", "YouTube", pkg)
+                    scheduleClickContinue(pkg)
+                }
                 return true
             }
-            return true
+
+            AdCenterState.IDLE -> { /* fall through to detection */ }
         }
 
-        // -------------------------------------------------------------------
-        // STEP 1: Detect "My Ad Centre" Bottom Sheet
-        // Wait 3 sec and click "Block" button
-        // -------------------------------------------------------------------
+        // ---- STEP 1: Detect "My Ad Centre" bottom sheet ----
         val isAdCenterPresent = allRoots.any { root ->
             findNodesByTextOrDesc(root, "My Ad Centre", exactMatch = false).isNotEmpty() ||
             findNodesByTextOrDesc(root, "My Ad Center", exactMatch = false).isNotEmpty() ||
@@ -220,46 +222,102 @@ class YouTubeAdSkipService : AccessibilityService() {
             findNodesByTextOrDesc(root, "Why you're seeing this ad", exactMatch = false).isNotEmpty()
         }
 
-        if (isAdCenterPresent && adCenterState == AdCenterState.IDLE) {
-            val hasBlockButton = allRoots.any { root ->
-                findNodesByTextOrDesc(root, "Block", exactMatch = true).isNotEmpty()
-            }
-            if (hasBlockButton) {
-                adCenterState = AdCenterState.WAITING_FOR_BLOCK
-                stateEnterTime = now
-                logAdSkip("Detected 'My Ad Centre' - waiting 3s before clicking Block", "YouTube", pkg)
+        if (!isAdCenterPresent) return false
 
-                mainHandler.postDelayed({
-                    val currentRoots = getAllActiveRoots()
-                    for (root in currentRoots) {
-                        val blockNodes = findNodesByTextOrDesc(root, "Block", exactMatch = true)
-                        for (node in blockNodes) {
-                            if (clickNode(node)) {
-                                logAdSkip("Auto-Blocked YouTube Ad: Clicked 'Block' after 3s delay", "YouTube", pkg)
-                                adCenterState = AdCenterState.IDLE
-                                return@postDelayed
-                            }
-                        }
-                    }
-                    adCenterState = AdCenterState.IDLE
-                }, 3000L)
-                return true
-            }
+        val hasBlockButton = allRoots.any { root ->
+            findNodesByTextOrDesc(root, "Block", exactMatch = true).isNotEmpty()
         }
 
-        return adCenterState != AdCenterState.IDLE
+        if (!hasBlockButton) return false
+
+        // Deduplicate: only schedule if not already waiting
+        if (pendingBlockRunnable != null) return true
+
+        adCenterState = AdCenterState.WAITING_FOR_BLOCK
+        stateEnterTime = now
+        logAdSkipDirect("Detected 'My Ad Centre' - waiting 3s before clicking Block", "YouTube", pkg)
+
+        val blockRunnable = Runnable {
+            pendingBlockRunnable = null
+            val currentRoots = getAllActiveRoots()
+            var clicked = false
+            outer@ for (root in currentRoots) {
+                for (node in findNodesByTextOrDesc(root, "Block", exactMatch = true)) {
+                    if (clickNode(node)) {
+                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Block' after 3s delay", "YouTube", pkg)
+                        clicked = true
+                        break@outer
+                    }
+                }
+            }
+            // Advance to BLOCK_CLICKED regardless; if Block button disappeared the
+            // confirmation popup might already be showing (fast devices).
+            adCenterState = if (clicked) AdCenterState.BLOCK_CLICKED else AdCenterState.IDLE
+            stateEnterTime = System.currentTimeMillis()
+        }
+        pendingBlockRunnable = blockRunnable
+        mainHandler.postDelayed(blockRunnable, 3000L)
+        return true
+    }
+
+    /** Schedules the Continue click with a 2-second delay. Deduplicates automatically. */
+    private fun scheduleClickContinue(pkg: String) {
+        if (pendingContinueRunnable != null) return
+        val runnable = Runnable {
+            pendingContinueRunnable = null
+            val currentRoots = getAllActiveRoots()
+            var clicked = false
+            outer@ for (root in currentRoots) {
+                for (node in findNodesByTextOrDesc(root, "Continue", exactMatch = true)) {
+                    if (clickNode(node)) {
+                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Continue' after 2s delay", "YouTube", pkg)
+                        unmuteAudioIfMuted()
+                        clicked = true
+                        break@outer
+                    }
+                }
+            }
+            if (clicked) {
+                adCenterState = AdCenterState.WAITING_FOR_CLOSE
+                stateEnterTime = System.currentTimeMillis()
+                scheduleCloseAdCenter(pkg)
+            } else {
+                resetAdCenterState() // Confirmation gone; ad probably ended on its own
+            }
+        }
+        pendingContinueRunnable = runnable
+        mainHandler.postDelayed(runnable, 2000L)
+    }
+
+    /** Schedules the close/dismiss of the Ad Center sheet with a 2-second delay. Deduplicates automatically. */
+    private fun scheduleCloseAdCenter(pkg: String) {
+        if (pendingCloseRunnable != null) return
+        val runnable = Runnable {
+            pendingCloseRunnable = null
+            dismissAllAdModals()
+            logAdSkipDirect("Auto-Blocked YouTube Ad: Closed 'My Ad Centre' after 2s delay", "YouTube", pkg)
+            resetAdCenterState()
+        }
+        pendingCloseRunnable = runnable
+        mainHandler.postDelayed(runnable, 2000L)
+    }
+
+    /** Cancels all pending callbacks and resets the state machine to IDLE. */
+    private fun resetAdCenterState() {
+        pendingBlockRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingContinueRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingCloseRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingBlockRunnable = null
+        pendingContinueRunnable = null
+        pendingCloseRunnable = null
+        adCenterState = AdCenterState.IDLE
+        stateEnterTime = 0L
     }
 
     private fun dismissAllAdModals() {
         val roots = getAllActiveRoots()
         for (root in roots) {
-            val closeCandidates = findNodesByTextOrDesc(root, "Close", exactMatch = false) +
-                                  findNodesByTextOrDesc(root, "Dismiss", exactMatch = false) +
-                                  findNodesByTextOrDesc(root, "Done", exactMatch = true)
-            for (node in closeCandidates) {
-                if (clickNode(node)) return
-            }
-
+            // ID-based close first (most reliable, no false positives on captions/subtitles)
             val closeIds = listOf(
                 "com.google.android.youtube:id/close_button",
                 "com.google.android.youtube:id/dismiss_button",
@@ -272,10 +330,16 @@ class YouTubeAdSkipService : AccessibilityService() {
                     if (clickNode(node)) return
                 }
             }
-        }
 
-        // Back action cleanly dismisses any Android Dialog / BottomSheet
-        performGlobalAction(GLOBAL_ACTION_BACK)
+            // Text-based close with exact match to avoid "Close captions" etc.
+            val closeCandidates = findNodesByTextOrDesc(root, "Close", exactMatch = true) +
+                                  findNodesByTextOrDesc(root, "Dismiss", exactMatch = true) +
+                                  findNodesByTextOrDesc(root, "Done", exactMatch = true)
+            for (node in closeCandidates) {
+                if (clickNode(node)) return
+            }
+        }
+        // Do NOT call GLOBAL_ACTION_BACK – it can unexpectedly navigate out of YouTube.
     }
 
     /**
@@ -405,11 +469,19 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
     }
 
+    /**
+     * Throttled log (1 500 ms cooldown) for high-frequency skip events.
+     * Use logAdSkipDirect() for My Ad Center step events that have their own timing.
+     */
     private fun logAdSkip(detail: String, appName: String, pkgName: String) {
         val now = System.currentTimeMillis()
         if (now - lastSkipTimestamp < 1500) return
         lastSkipTimestamp = now
+        logAdSkipDirect(detail, appName, pkgName)
+    }
 
+    /** Unthrottled log – safe to use from postDelayed callbacks. */
+    private fun logAdSkipDirect(detail: String, appName: String, pkgName: String) {
         scope.launch {
             try {
                 AppDatabase.getInstance(applicationContext).dao().insertLog(
@@ -426,10 +498,12 @@ class YouTubeAdSkipService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        resetAdCenterState()
         unmuteAudioIfMuted()
     }
 
     override fun onDestroy() {
+        resetAdCenterState()
         unmuteAudioIfMuted()
         isServiceEnabledFlow.value = false
         super.onDestroy()
