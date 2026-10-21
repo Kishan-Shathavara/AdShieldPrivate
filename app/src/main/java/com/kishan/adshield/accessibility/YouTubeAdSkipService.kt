@@ -48,8 +48,13 @@ class YouTubeAdSkipService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val rootNode = rootInActiveWindow ?: return
         val pkg = rootNode.packageName?.toString() ?: ""
-        val isSpotify = pkg.contains("spotify")
-        val appName = if (isSpotify) "Spotify" else "YouTube"
+        val appName = when {
+            pkg.contains("spotify") -> "Spotify"
+            pkg.contains("twitch") -> "Twitch"
+            pkg.contains("soundcloud") -> "SoundCloud"
+            pkg.contains("youtube") -> "YouTube"
+            else -> "Media Player"
+        }
 
         // 1. Check for Skip Buttons by View ID
         for (id in skipButtonIds) {
@@ -79,14 +84,17 @@ class YouTubeAdSkipService : AccessibilityService() {
             }
         }
 
-        // 3. Handle Auto-Mute during unskippable ads (YouTube or Spotify) if enabled
+        // 3. Handle Auto-Mute during unskippable ads (YouTube, Spotify, Twitch, SoundCloud)
         if (AdShieldPreferences.isYtAutoMuteEnabled(applicationContext)) {
-            handleAdAudioMute(rootNode, isSpotify, appName, pkg)
+            handleAdAudioMute(rootNode, appName, pkg)
         }
     }
 
-    private fun handleAdAudioMute(rootNode: AccessibilityNodeInfo, isSpotify: Boolean, appName: String, pkg: String) {
-        val adIndicators = listOf("Ad", "Sponsored", "Ad 1 of", "Ad 2 of", "Advertisement")
+    private fun handleAdAudioMute(rootNode: AccessibilityNodeInfo, appName: String, pkg: String) {
+        val adIndicators = listOf(
+            "Ad", "Sponsored", "Ad 1 of", "Ad 2 of",
+            "Advertisement", "Commercial Break", "Commercial break"
+        )
         var isAdPlaying = false
 
         for (indicator in adIndicators) {
@@ -103,9 +111,9 @@ class YouTubeAdSkipService : AccessibilityService() {
             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
             isAudioMutedByAdShield = true
             logAdSkip(
-                detail = "Auto-Muted $appName Audio/Video Ad",
+                detail = "Auto-Muted $appName Ad Audio",
                 appName = appName,
-                pkgName = if (pkg.isNotEmpty()) pkg else "com.spotify.music"
+                pkgName = if (pkg.isNotEmpty()) pkg else "streaming.media"
             )
         } else if (!isAdPlaying && isAudioMutedByAdShield) {
             unmuteAudioIfMuted()

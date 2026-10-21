@@ -22,6 +22,25 @@ data class CustomRule(
     val source: String = "USER"
 )
 
+@Entity(tableName = "blocklist_sources")
+data class BlocklistSource(
+    @PrimaryKey val url: String,
+    val name: String,
+    val isEnabled: Boolean = true,
+    val ruleCount: Int = 0,
+    val lastUpdated: Long = 0L
+)
+
+data class DomainStat(
+    val domain: String,
+    val count: Int
+)
+
+data class AppStat(
+    val appName: String,
+    val count: Int
+)
+
 @Dao
 interface AdShieldDao {
     @Insert
@@ -59,9 +78,32 @@ interface AdShieldDao {
 
     @Query("DELETE FROM custom_rules WHERE source = 'AUTO-DETECTED'")
     suspend fun deleteAutoDetectedRules()
+
+    // Blocklist Sources
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSource(source: BlocklistSource)
+
+    @Delete
+    suspend fun deleteSource(source: BlocklistSource)
+
+    @Query("SELECT * FROM blocklist_sources ORDER BY name ASC")
+    fun getAllSources(): Flow<List<BlocklistSource>>
+
+    @Query("SELECT * FROM blocklist_sources")
+    suspend fun getAllSourcesSync(): List<BlocklistSource>
+
+    @Query("UPDATE blocklist_sources SET ruleCount = :count, lastUpdated = :timestamp WHERE url = :url")
+    suspend fun updateSourceRuleCount(url: String, count: Int, timestamp: Long)
+
+    // Visual Analytics & Top Tracking Apps
+    @Query("SELECT domain, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 GROUP BY domain ORDER BY count DESC LIMIT :limit")
+    fun getTopBlockedDomains(limit: Int = 5): Flow<List<DomainStat>>
+
+    @Query("SELECT appName, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 AND appName != 'Android System' GROUP BY appName ORDER BY count DESC LIMIT :limit")
+    fun getTopTrackingApps(limit: Int = 5): Flow<List<AppStat>>
 }
 
-@Database(entities = [DnsLog::class, CustomRule::class], version = 2, exportSchema = false)
+@Database(entities = [DnsLog::class, CustomRule::class, BlocklistSource::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AdShieldDao
 

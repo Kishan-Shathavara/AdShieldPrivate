@@ -1,7 +1,7 @@
-# AdShield Private (v2.1.0 CyberShield Edition)
+# AdShield Private (v2.2.0 CyberShield Edition)
 ### Next-Gen Personal Android Ad & Tracker Blocker • Built for Android 10+ (API 29–34+)
 
-AdShield Private is a 100% private, zero-telemetry, system-wide Android ad, tracker, and telemetry blocker. It operates entirely on-device using a local loopback VPN route, intelligent real-time AI heuristic tracker detection, 12-hour automated multi-source host updating, and an integrated YouTube Ad Auto-Skipper with optional ad auto-mute.
+AdShield Private is a 100% private, zero-telemetry, system-wide Android ad, tracker, and telemetry blocker. It operates entirely on-device using a local loopback VPN route, in-memory DNS TTL micro-caching (<1ms latency), encrypted DNS-over-HTTPS (DoH), intelligent real-time AI heuristic tracker detection, 12-hour automated multi-source host updating with custom URL subscriptions, interactive per-app bypass management, an Android Quick Settings Shade Tile, and an integrated Streaming Ad Auto-Skipper & Auto-Muter (YouTube, Spotify, Twitch, SoundCloud).
 
 ---
 
@@ -9,13 +9,30 @@ AdShield Private is a 100% private, zero-telemetry, system-wide Android ad, trac
 
 | Feature | Specification |
 | :--- | :--- |
-| **App Version** | `v2.1.0` (versionCode: 3) |
+| **App Version** | `v2.2.0` (versionCode: 4) |
 | **Supported OS** | **Android 10+** (API 29, 30, 31, 32, 33, 34, 15+) |
 | **Google Play Protect** | **100% Compliant** (Zero PHA flags, zero sensitive permissions) |
 | **Network Interception** | Dual-Stack IPv4 (`10.111.222.1/24`) + IPv6 (`fd00:1::1/128`) |
-| **Database Sync** | Automated every 12 hours via Android `WorkManager` |
-| **UI Aesthetics** | Material 3 Cyberpunk OLED Dark Theme with Live Logs & Stats |
+| **Encrypted Upstream** | **DNS-over-HTTPS (DoH)** with TLS 1.3 encryption (RFC 8484) |
+| **Speed Optimization** | **In-Memory DNS TTL Micro-Cache** (sub-millisecond resolution) |
+| **Quick Settings** | **1-Tap Android Notification Shade Tile** (`TileService`) |
+| **App Management** | **Interactive Per-App Whitelist / Bypass UI** |
+| **Database Sync** | Automated every 12 hours via Android `WorkManager` + Custom URLs |
+| **Streaming Protection** | Auto-Skipper & Muter for **YouTube, Spotify, Twitch & SoundCloud** |
+| **UI Aesthetics** | Material 3 Cyberpunk Dark Theme with Visual Privacy Analytics |
 | **Cloud Build** | Automated signed release APK via **GitHub Actions** |
+
+---
+
+## What's New in v2.2.0
+
+1. **⚡ Android Quick Settings Shade Tile (`TileService`)**: Toggle AdShield on/off with 1 tap directly from your Android notification bar (swipe down from top of screen), displaying live blocked counts.
+2. **🚀 In-Memory DNS TTL Cache (`DnsCache`)**: Caches upstream DNS answers respecting their TTL. Resolves repeated domain queries in **<1ms without touching the network**, drastically cutting mobile data usage and battery drain.
+3. **🔒 Encrypted DNS-over-HTTPS (DoH)**: Forwards allowed queries over encrypted HTTPS (`POST application/dns-message`) to Cloudflare, AdGuard, Quad9, or Google. Completely prevents your ISP or public Wi-Fi snooping.
+4. **📱 Interactive Per-App Whitelist / Bypass Screen**: View installed apps and toggle exemptions with 1 tap (essential for banking apps or streaming services with anti-VPN checks).
+5. **🌐 Custom Blocklist URL Subscriptions**: Subscribe to any custom plain-text or hosts URL (OISD, 1Hosts, Hagezi, regional filters) with individual enable/disable switches and automated 12-hour sync.
+6. **📊 Visual Privacy & Tracking Analytics**: Real-time progress bars showing your **Top 5 Blocked Ad Networks** and **Most Intrusive Apps** attempting to track your device.
+7. **🎧 Expanded Streaming Ad-Skipper & Auto-Muter**: Hands-free auto-skip and instant volume muting during ads across **YouTube, YouTube Music, Spotify, Twitch, and SoundCloud**.
 
 ---
 
@@ -36,9 +53,9 @@ You do **not** need Android Studio installed to compile and get your signed rele
 ### How to Build on GitHub:
 1. Push this repository to your **GitHub** account (Public or Private repo).
 2. Go to the **Actions** tab in your repository.
-3. Select **Build AdShield v2.1 Release APK** from the left sidebar.
+3. Select **Build AdShield v2.2 Release APK** from the left sidebar.
 4. Click **Run workflow** -> Select `main` or `master` branch -> Click **Run workflow**.
-5. Once the build finishes (~2 minutes), click the completed run, scroll down to **Artifacts**, and download **`AdShield-v2.1-Release-APK`**.
+5. Once the build finishes (~2 minutes), click the completed run, scroll down to **Artifacts**, and download **`AdShield-v2.2-Release-APK`**.
 6. Extract the zip to get your signed, ready-to-install **`app-release.apk`**.
 
 ---
@@ -61,13 +78,14 @@ If you prefer building locally:
 - Synthesizes RFC-compliant `NXDOMAIN` (RCODE 3) responses, causing ad SDKs (Google AdMob, UnityAds, AppLovin, Vungle, InMobi, Mintegral, Chartboost) to immediately abort loading ads without freezing the host app.
 - Excludes AdShield itself to prevent loopback deadlocks.
 
-### 2. Multi-Source Global Database with 12-Hour Automated Sync
+### 2. Multi-Source Global Database with 12-Hour Automated Sync & Custom URLs
 - Pre-bundled with 250+ top mobile ad network domains and tracking endpoints.
-- Synchronizes with 3 global host databases:
+- Synchronizes with built-in master lists:
   1. **StevenBlack Unified Hosts**
   2. **AdAway Official Hosts**
   3. **Peter Lowe's Yoyo Adservers**
-- Background `WorkManager` task updates the master host database automatically every 12 hours whenever connected to Wi-Fi/Mobile data.
+- **Custom Source Manager**: Add your own custom plain-text blocklist URLs (e.g. OISD, Hagezi, 1Hosts).
+- Background `WorkManager` task updates all enabled sources automatically every 12 hours whenever connected to Wi-Fi/Mobile data.
 - Stores domains in an internal fast binary cache (`hosts_master_cache.txt`) for instant (<100ms) startup.
 
 ### 3. Real-Time Intelligent Heuristic AI Tracker Detection
@@ -80,21 +98,23 @@ If you prefer building locally:
 - Auto-restarts after phone reboots or package updates via [`BootReceiver.kt`](file:///app/src/main/java/com/kishan/adshield/receiver/BootReceiver.kt).
 - Includes 1-tap Battery Optimization Whitelist button to exempt AdShield from aggressive OEM battery killers (MIUI, OneUI, OxygenOS).
 
-### 5. YouTube & Spotify Ad Auto-Skipper & Auto-Mute
-- Lightweight accessibility service ([`YouTubeAdSkipService.kt`](file:///app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt)) that detects and auto-clicks YouTube & YouTube Music "Skip Ad" buttons within milliseconds, and auto-dismisses popups.
-- **In-App Spotify Ad Blocking**:
-  - **DNS Layer**: Pre-loaded to intercept and block Spotify's dedicated ad, video, telemetry, and tracking domains (`ads-fa.spotify.com`, `audio-fa.scdn.co`, `video-fa.scdn.co`, `adeventtracker.spotify.com`, `log.spotify.com`, `analytics.spotify.com`, `crashdump.spotify.com`, `omgm.spotify.com`, etc.) eliminating banner ads and tracking.
-  - **Audio Ad Auto-Mute**: When an audio ad plays between songs, AdShield detects the `"Advertisement"` / `"Sponsored"` state in Spotify (`com.spotify.music`) and **automatically mutes device volume** in milliseconds, then automatically restores original volume the instant normal music playback resumes!
-- Supports all modern ID variants (`skip_ad_button`, `modern_skip_ad_button`, `countdown_skip_ad_button`, `companion_ad_close_button`) and localized text triggers ("Skip", "Skip ad", "Close", "Dismiss").
+### 5. Streaming Ad Auto-Skipper & Auto-Mute (YouTube, Spotify, Twitch, SoundCloud)
+- Lightweight accessibility service ([`YouTubeAdSkipService.kt`](file:///app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt)) that detects and auto-clicks "Skip Ad" buttons within milliseconds, and auto-dismisses popups.
+- **In-App Spotify & Streaming Ad Muting**:
+  - **DNS Layer**: Intercepts and blocks dedicated ad, video, telemetry, and tracking endpoints (`ads-fa.spotify.com`, `audio-fa.scdn.co`, `video-fa.scdn.co`, `adeventtracker.spotify.com`, `log.spotify.com`, `analytics.spotify.com`, DoubleClick, etc.).
+  - **Audio Ad Auto-Mute**: When an audio ad plays between songs in Spotify or SoundCloud, AdShield detects the `"Advertisement"` / `"Sponsored"` / `"Commercial Break"` state and **automatically mutes device volume** in milliseconds, then automatically restores original volume the instant normal music playback resumes!
 
 ### 6. Modern Futuristic Cyberpunk UI & Personal Power Controls
-- **Shield Tab**: Pulsing cyber-shield emblem, master firewall switch, 4-metric counter grid (Ads Blocked, AI Discovered, YT Skipped, Allowed), and active defense status badges.
-- **Live Logs Tab**: Real-time searchable query feed by app name or domain with filter chips (`ALL`, `BLOCKED`, `AI`, `YT`, `ALLOWED`) and 1-tap quick block/allow toggle.
-- **Hosts & AI Tab**: Multi-source database status, 12-hour sync schedule countdown, manual "Sync All Host Lists Now" button, custom rule creation, and 1-tap "Clear AI Rules".
+- **Shield Tab**: Pulsing cyber-shield emblem, master firewall switch, 4-metric counter grid, visual privacy analytics (Top Blocked Domains & Most Intrusive Apps), and active defense status badges.
+- **Live Logs Tab**: Real-time searchable query feed by app name or domain with filter chips (`ALL`, `BLOCKED`, `AI`, `MEDIA`, `ALLOWED`) and 1-tap quick block/allow toggle.
+- **Hosts & AI Tab**: Multi-source subscription manager with enable/disable switches, "Add Source" dialog, 12-hour sync countdown, manual "Sync All Sources Now" button, custom rule creation, and 1-tap "Clear AI Rules".
 - **Settings Tab**:
-  - Upstream DNS Selector: Choose between **AdGuard DNS** (`94.140.14.14`), **Cloudflare** (`1.1.1.1`), **Quad9** (`9.9.9.9`), **Google** (`8.8.8.8`), or **Custom Private IP**.
+  - Upstream DNS Selector: Choose between **AdGuard (DoH/UDP)**, **Cloudflare (1.1.1.1)**, **Quad9 (9.9.9.9)**, **Google (8.8.8.8)**, or **Custom Private IP**.
+  - **DNS-over-HTTPS (DoH)** TLS 1.3 encryption toggle.
+  - **App Bypass Manager** launcher with search and toggle switches.
+  - In-Memory DNS Cache status and "Flush Cache" button.
   - Heuristic AI Auto-Block toggle.
-  - YouTube Auto-Mute toggle.
+  - Media Auto-Mute toggle.
   - Battery Optimization exemption checker.
   - Security & Play Protect compliance summary.
 
@@ -106,35 +126,39 @@ If you prefer building locally:
 AdShieldPrivate/
 ├── .github/
 │   └── workflows/
-│       └── build_apk.yml                     # GitHub Actions CI/CD release workflow
+│       └── build_apk.yml                     # GitHub Actions CI/CD release workflow (v2.2)
 ├── app/
 │   ├── src/main/
-│   │   ├── AndroidManifest.xml               # Hardened manifest (Play Protect compliant, API 29-34+)
+│   │   ├── AndroidManifest.xml               # Hardened manifest (Play Protect compliant, Quick Tile, API 29-34+)
 │   │   ├── java/com/kishan/adshield/
-│   │   │   ├── MainActivity.kt               # Material 3 Cyberpunk UI (4 tabs, live logs, metrics)
+│   │   │   ├── MainActivity.kt               # Material 3 Cyberpunk UI (4 tabs, visual analytics, app bypass)
 │   │   │   ├── accessibility/
-│   │   │   │   └── YouTubeAdSkipService.kt   # YouTube auto-skipper & auto-mute service
+│   │   │   │   └── YouTubeAdSkipService.kt   # Multi-platform streaming auto-skipper & auto-mute service
 │   │   │   ├── data/
-│   │   │   │   ├── AppDatabase.kt            # Room database for DNS logs & dynamic rules
-│   │   │   │   └── BlocklistManager.kt       # Multi-source sync & heuristic AI engine
+│   │   │   │   ├── AppDatabase.kt            # Room database for DNS logs, custom rules & blocklist sources
+│   │   │   │   └── BlocklistManager.kt       # Multi-source dynamic sync & heuristic AI engine
 │   │   │   ├── receiver/
-│   │   │   │   └── BootReceiver.kt           # Auto-starts VPN on device reboot
+│   │   │   │   └── BootReceiver.kt           # Auto-starts VPN on device reboot & reschedules sync
+│   │   │   ├── service/
+│   │   │   │   └── AdShieldTileService.kt    # Android Quick Settings Shade Tile service
 │   │   │   ├── util/
-│   │   │   │   └── AdShieldPreferences.kt    # Persistent settings & DNS upstream helper
+│   │   │   │   └── AdShieldPreferences.kt    # Settings, DoH, and per-app bypass management
 │   │   │   ├── vpn/
 │   │   │   │   ├── AdBlockVpnService.kt      # Dual-stack IPv4/IPv6 loopback DNS firewall
+│   │   │   │   ├── DnsCache.kt               # In-Memory DNS TTL Micro-Cache (<1ms latency)
+│   │   │   │   ├── DohClient.kt              # RFC 8484 DNS-over-HTTPS encrypted client
 │   │   │   │   └── DnsPacketParser.kt        # UDP 53 parser & NXDOMAIN generator
 │   │   │   └── worker/
-│   │   │       └── BlocklistSyncWorker.kt    # 12-hour background periodic host updater
+│   │   │       └── BlocklistSyncWorker.kt    # 12-hour background periodic multi-source updater
 │   │   └── res/
 │   │       ├── drawable/
 │   │       │   ├── ic_launcher_background.xml# Cyber grid background vector
 │   │       │   ├── ic_launcher_foreground.xml# Futuristic neon cyan & purple cyber-shield
 │   │       │   └── ic_launcher_monochrome.xml# Android 13+ dynamic themed icon
 │   │       ├── mipmap-anydpi-v26/            # Adaptive icon XMLs (stable for all shapes)
-│   │       ├── values/strings.xml            # Play Protect compliant strings
+│   │       ├── values/strings.xml            # Play Protect compliant strings & tile label
 │   │       └── xml/accessibility_service_config.xml
-│   ├── build.gradle.kts                      # Version 2.1.0, SDK 29-34, Room, WorkManager, Compose
+│   ├── build.gradle.kts                      # Version 2.2.0, SDK 29-34, Room, WorkManager, Compose
 │   └── proguard-rules.pro
 ├── gradle/
 │   └── wrapper/

@@ -203,8 +203,23 @@ class AdBlockVpnService : VpnService() {
                         } catch (_: Exception) {}
                     }
                 } else {
-                    serviceScope.launch {
-                        forwardDnsQuery(packetCopy, parsed, outputStream)
+                    // Check In-Memory DNS TTL Cache first for <1ms response!
+                    val cachedPayload = DnsCache.get(parsed.domain, parsed.queryType)
+                    if (cachedPayload != null) {
+                        val respCopy = cachedPayload.copyOf()
+                        // Rewrite Transaction ID to match current request
+                        respCopy[0] = packetCopy[parsed.dnsPayloadOffset]
+                        respCopy[1] = packetCopy[parsed.dnsPayloadOffset + 1]
+                        val wrapped = DnsPacketParser.wrapUdpIpResponse(parsed, respCopy)
+                        synchronized(outputStream) {
+                            try {
+                                outputStream.write(wrapped)
+                            } catch (_: Exception) {}
+                        }
+                    } else {
+                        serviceScope.launch {
+                            forwardDnsQuery(packetCopy, parsed, outputStream)
+                        }
                     }
                 }
             }
@@ -236,16 +251,34 @@ class AdBlockVpnService : VpnService() {
         parsed: DnsPacketParser.ParsedDnsPacket,
         outputStream: FileOutputStream
     ) {
+        val dnsPayload = rawPacket.copyOfRange(
+            parsed.dnsPayloadOffset,
+            parsed.dnsPayloadOffset + parsed.dnsPayloadLength
+        )
+
+        // 1. Try Encrypted DNS-over-HTTPS (DoH) if enabled
+        if (AdShieldPreferences.isDohEnabled(applicationContext)) {
+            val dohUrl = AdShieldPreferences.getDohUrl(applicationContext)
+            val dohResp = DohClient.query(dnsPayload, dohUrl)
+            if (dohResp != null && dohResp.size >= 12) {
+                DnsCache.put(parsed.domain, parsed.queryType, dohResp)
+                val wrapped = DnsPacketParser.wrapUdpIpResponse(parsed, dohResp)
+                synchronized(outputStream) {
+                    try {
+                        outputStream.write(wrapped)
+                    } catch (_: Exception) {}
+                }
+                return
+            }
+        }
+
+        // 2. Fallback to standard protected UDP DatagramSocket
         var socket: DatagramSocket? = null
         try {
             socket = DatagramSocket()
             protect(socket)
             socket.soTimeout = 4000
 
-            val dnsPayload = rawPacket.copyOfRange(
-                parsed.dnsPayloadOffset,
-                parsed.dnsPayloadOffset + parsed.dnsPayloadLength
-            )
             val upstreamIp = AdShieldPreferences.getUpstreamDnsIp(applicationContext)
             val upstreamDns = InetAddress.getByName(upstreamIp)
             val outPacket = DatagramPacket(dnsPayload, dnsPayload.size, upstreamDns, 53)
@@ -256,6 +289,8 @@ class AdBlockVpnService : VpnService() {
             socket.receive(inPacket)
 
             val dnsResp = respBuf.copyOfRange(0, inPacket.length)
+            DnsCache.put(parsed.domain, parsed.queryType, dnsResp)
+
             val wrappedIpPacket = DnsPacketParser.wrapUdpIpResponse(parsed, dnsResp)
             synchronized(outputStream) {
                 outputStream.write(wrappedIpPacket)

@@ -88,14 +88,22 @@ object BlocklistManager {
         "(^|\\.)(ad|ads|adserver|adservice|adsystem|adtrack|adverts|telemetry|track|tracker|tracking|metrics|pixel|stat|stats|analytics|banner|banners|sponsor|sponsors|popads|clicktrack|crashlytics|app-measurement|doubleclick|googlesyndication|admob|inmobi|applovin|unityads|vungle|chartboost|branch|adjust|appsflyer|criteo|taboola|outbrain|pubmatic|rubiconproject|openx|smartadserver|scorecardresearch|flurry|clevertap|moengage|braze|onesignal|sentry)([0-9_-]*)"
     )
 
-    private val multiSourceHostUrls = listOf(
-        "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-        "https://adaway.org/hosts.txt",
-        "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
+    private val defaultSources = listOf(
+        BlocklistSource("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", "StevenBlack Unified Hosts"),
+        BlocklistSource("https://adaway.org/hosts.txt", "AdAway Official Hosts"),
+        BlocklistSource("https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext", "Peter Lowe's Yoyo Adservers")
     )
 
     suspend fun initialize(context: Context) = withContext(Dispatchers.IO) {
         blockedDomains.addAll(defaultSeedDomains)
+
+        // Seed default sources into Room database if empty
+        val dao = AppDatabase.getInstance(context).dao()
+        val existingSources = dao.getAllSourcesSync()
+        if (existingSources.isEmpty()) {
+            defaultSources.forEach { dao.insertSource(it) }
+        }
+
         val cacheFile = File(context.filesDir, "hosts_master_cache.txt")
         if (cacheFile.exists()) {
             cacheFile.forEachLine { line ->
@@ -173,20 +181,29 @@ object BlocklistManager {
     fun getRuleCount(): Int = blockedDomains.size
 
     /**
-     * Syncs comprehensive host lists from StevenBlack, AdAway, and Yoyo Adservers.
+     * Syncs comprehensive host lists from all enabled blocklist sources.
      * Saves merged unique list to local cache for instant zero-lag startup.
      */
     suspend fun syncAllRemoteHosts(context: Context): Int = withContext(Dispatchers.IO) {
+        val dao = AppDatabase.getInstance(context).dao()
+        var sources = dao.getAllSourcesSync()
+        if (sources.isEmpty()) {
+            defaultSources.forEach { dao.insertSource(it) }
+            sources = dao.getAllSourcesSync()
+        }
+
         val cacheFile = File(context.filesDir, "hosts_master_cache.txt")
         val newlyFetched = HashSet<String>()
 
-        for (sourceUrl in multiSourceHostUrls) {
+        for (source in sources) {
+            if (!source.isEnabled) continue
+            var sourceCount = 0
             try {
-                val url = URL(sourceUrl)
+                val url = URL(source.url)
                 val conn = url.openConnection() as HttpURLConnection
                 conn.connectTimeout = 12000
                 conn.readTimeout = 20000
-                conn.setRequestProperty("User-Agent", "AdShield-Android/2.0")
+                conn.setRequestProperty("User-Agent", "AdShield-Android/2.2")
 
                 BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
                     reader.forEachLine { line ->
@@ -197,13 +214,16 @@ object BlocklistManager {
                                 val host = parts[1].lowercase().trim()
                                 if (host != "0.0.0.0" && host != "127.0.0.1" && host != "localhost" && host.contains(".")) {
                                     newlyFetched.add(host)
+                                    sourceCount++
                                 }
                             }
-                        } else if (!trimmed.startsWith("#") && trimmed.contains(".") && !trimmed.contains(" ")) {
+                        } else if (!trimmed.startsWith("#") && trimmed.contains(".") && !trimmed.contains(" ") && !trimmed.contains("/")) {
                             newlyFetched.add(trimmed.lowercase())
+                            sourceCount++
                         }
                     }
                 }
+                dao.updateSourceRuleCount(source.url, sourceCount, System.currentTimeMillis())
             } catch (_: Exception) {
                 // Continue with remaining sources if one source is unreachable
             }

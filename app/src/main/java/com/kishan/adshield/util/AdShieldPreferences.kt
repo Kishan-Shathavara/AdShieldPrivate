@@ -12,6 +12,7 @@ object AdShieldPreferences {
     private const val KEY_YT_AUTO_MUTE = "key_yt_auto_mute"
     private const val KEY_LAST_SYNC_TIME = "key_last_sync_time"
     private const val KEY_BYPASSED_APPS = "key_bypassed_apps"
+    private const val KEY_DOH_ENABLED = "key_doh_enabled"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -25,8 +26,16 @@ object AdShieldPreferences {
         prefs(context).edit().putBoolean(KEY_VPN_ENABLED, enabled).apply()
     }
 
+    fun isDohEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_DOH_ENABLED, true)
+    }
+
+    fun setDohEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DOH_ENABLED, enabled).apply()
+    }
+
     fun getUpstreamDns(context: Context): String {
-        return prefs(context).getString(KEY_UPSTREAM_DNS, "AdGuard (94.140.14.14)") ?: "AdGuard (94.140.14.14)"
+        return prefs(context).getString(KEY_UPSTREAM_DNS, "AdGuard (DoH/UDP)") ?: "AdGuard (DoH/UDP)"
     }
 
     fun setUpstreamDns(context: Context, dns: String) {
@@ -73,6 +82,19 @@ object AdShieldPreferences {
         prefs(context).edit().putStringSet(KEY_BYPASSED_APPS, apps).apply()
     }
 
+    fun toggleAppBypass(context: Context, packageName: String): Boolean {
+        val current = HashSet(getBypassedApps(context))
+        val willBypass = if (current.contains(packageName)) {
+            current.remove(packageName)
+            false
+        } else {
+            current.add(packageName)
+            true
+        }
+        setBypassedApps(context, current)
+        return willBypass
+    }
+
     fun getUpstreamDnsIp(context: Context): String {
         val selected = getUpstreamDns(context)
         return when {
@@ -80,7 +102,17 @@ object AdShieldPreferences {
             selected.contains("Quad9") -> "9.9.9.9"
             selected.contains("Google") -> "8.8.8.8"
             selected.contains("Custom") -> getCustomDns(context)
-            else -> "94.140.14.14" // Default AdGuard DNS for extra filtering
+            else -> "94.140.14.14" // Default AdGuard DNS
+        }
+    }
+
+    fun getDohUrl(context: Context): String {
+        val selected = getUpstreamDns(context)
+        return when {
+            selected.contains("Cloudflare") -> "https://cloudflare-dns.com/dns-query"
+            selected.contains("Quad9") -> "https://dns.quad9.net/dns-query"
+            selected.contains("Google") -> "https://dns.google/dns-query"
+            else -> "https://dns.adguard-dns.com/dns-query"
         }
     }
 }
