@@ -161,7 +161,7 @@ class YouTubeAdSkipService : AccessibilityService() {
                         reason = "ACCESSIBILITY-SKIP"
                     )
                 )
-            } catch (_: Exception) {}
+            } catch (e: Exception) {}
         }
     }
 

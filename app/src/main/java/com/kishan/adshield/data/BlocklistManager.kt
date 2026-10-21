@@ -166,7 +166,7 @@ object BlocklistManager {
                     AppDatabase.getInstance(context).dao().insertRule(
                         CustomRule(domain = clean, isBlocked = true, source = "AUTO-DETECTED")
                     )
-                } catch (_: Exception) {}
+                } catch (e: Exception) {}
             }
             return Pair(true, "AI-DETECTED")
         }
@@ -224,7 +224,7 @@ object BlocklistManager {
                     }
                 }
                 dao.updateSourceRuleCount(source.url, sourceCount, System.currentTimeMillis())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Continue with remaining sources if one source is unreachable
             }
         }

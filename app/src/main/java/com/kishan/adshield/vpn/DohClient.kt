@@ -35,7 +35,7 @@ object DohClient {
             } else {
                 null
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             null
         } finally {
             conn?.disconnect()

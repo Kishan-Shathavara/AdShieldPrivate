@@ -139,14 +139,14 @@ class AdBlockVpnService : VpnService() {
             // Prevent VPN routing loops
             try {
                 builder.addDisallowedApplication(packageName)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {}
 
             // Apply user bypassed applications
             val bypassed = AdShieldPreferences.getBypassedApps(applicationContext)
             for (pkg in bypassed) {
                 try {
                     builder.addDisallowedApplication(pkg)
-                } catch (_: Exception) {}
+                } catch (e: Exception) {}
             }
 
             try {
@@ -190,7 +190,7 @@ class AdBlockVpnService : VpnService() {
                                 reason = reason
                             )
                         )
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {}
                 }
 
                 if (isBlocked) {
@@ -200,7 +200,7 @@ class AdBlockVpnService : VpnService() {
                     synchronized(outputStream) {
                         try {
                             outputStream.write(nxResponse)
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) {}
                     }
                 } else {
                     // Check In-Memory DNS TTL Cache first for <1ms response!
@@ -214,7 +214,7 @@ class AdBlockVpnService : VpnService() {
                         synchronized(outputStream) {
                             try {
                                 outputStream.write(wrapped)
-                            } catch (_: Exception) {}
+                            } catch (e: Exception) {}
                         }
                     } else {
                         serviceScope.launch {
@@ -241,7 +241,7 @@ class AdBlockVpnService : VpnService() {
             } else {
                 Pair("Android System", "android")
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             Pair("App / Browser", "unknown")
         }
     }
@@ -266,7 +266,7 @@ class AdBlockVpnService : VpnService() {
                 synchronized(outputStream) {
                     try {
                         outputStream.write(wrapped)
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {}
                 }
                 return
             }
@@ -295,7 +295,7 @@ class AdBlockVpnService : VpnService() {
             synchronized(outputStream) {
                 outputStream.write(wrappedIpPacket)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
         } finally {
             socket?.close()
         }
@@ -306,7 +306,7 @@ class AdBlockVpnService : VpnService() {
         AdShieldPreferences.setVpnEnabled(applicationContext, false)
         try {
             vpnInterface?.close()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {}
         vpnInterface = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
