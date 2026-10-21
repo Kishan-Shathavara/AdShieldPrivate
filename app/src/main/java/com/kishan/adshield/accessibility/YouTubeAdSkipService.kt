@@ -1,10 +1,10 @@
-package com.private.adshield.accessibility
+package com.kishan.adshield.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.private.adshield.data.AppDatabase
-import com.private.adshield.data.DnsLog
+import com.kishan.adshield.data.AppDatabase
+import com.kishan.adshield.data.DnsLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +36,6 @@ class YouTubeAdSkipService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val rootNode = rootInActiveWindow ?: return
 
-        // 1. Search by known YouTube Skip Button Resource IDs
         for (id in skipButtonIds) {
             val nodes = rootNode.findAccessibilityNodeInfosByViewId(id)
             for (node in nodes) {
@@ -47,7 +46,6 @@ class YouTubeAdSkipService : AccessibilityService() {
             }
         }
 
-        // 2. Search by visible button text ("Skip ad", "Skip")
         for (text in skipTexts) {
             val nodes = rootNode.findAccessibilityNodeInfosByText(text)
             for (node in nodes) {
@@ -78,7 +76,7 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private fun logYouTubeSkip(detail: String) {
         val now = System.currentTimeMillis()
-        if (now - lastSkipTimestamp < 2500) return // Debounce duplicate events
+        if (now - lastSkipTimestamp < 2500) return
         lastSkipTimestamp = now
 
         scope.launch {

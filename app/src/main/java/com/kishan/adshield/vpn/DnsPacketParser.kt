@@ -1,4 +1,4 @@
-package com.private.adshield.vpn
+package com.kishan.adshield.vpn
 
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -18,15 +18,15 @@ object DnsPacketParser {
     )
 
     fun parse(packet: ByteArray, length: Int): ParsedDnsPacket? {
-        if (length < 28) return null // Minimum IPv4 (20) + UDP (8)
+        if (length < 28) return null
         val version = (packet[0].toInt() ushr 4) and 0x0F
-        if (version != 4) return null // IPv4
+        if (version != 4) return null
 
         val ihl = (packet[0].toInt() and 0x0F) * 4
         if (length < ihl + 8) return null
 
         val protocol = packet[9].toInt() and 0xFF
-        if (protocol != 17) return null // 17 = UDP
+        if (protocol != 17) return null
 
         val srcIp = packet.copyOfRange(12, 16)
         val dstIp = packet.copyOfRange(16, 20)
@@ -34,7 +34,7 @@ object DnsPacketParser {
         val srcPort = ((packet[ihl].toInt() and 0xFF) shl 8) or (packet[ihl + 1].toInt() and 0xFF)
         val dstPort = ((packet[ihl + 2].toInt() and 0xFF) shl 8) or (packet[ihl + 3].toInt() and 0xFF)
 
-        if (dstPort != 53) return null // Only intercept DNS queries
+        if (dstPort != 53) return null
 
         val dnsOffset = ihl + 8
         val dnsLength = length - dnsOffset
@@ -55,14 +55,14 @@ object DnsPacketParser {
     }
 
     private fun extractDomainName(packet: ByteArray, dnsOffset: Int, totalLength: Int): String? {
-        var pos = dnsOffset + 12 // Skip 12-byte DNS header
+        var pos = dnsOffset + 12
         if (pos >= totalLength) return null
 
         val sb = StringBuilder()
         while (pos < totalLength) {
             val labelLen = packet[pos].toInt() and 0xFF
             if (labelLen == 0) break
-            if ((labelLen and 0xC0) == 0xC0) break // Pointer
+            if ((labelLen and 0xC0) == 0xC0) break
             pos++
             if (pos + labelLen > totalLength) return null
             if (sb.isNotEmpty()) sb.append('.')
@@ -76,7 +76,6 @@ object DnsPacketParser {
 
     fun buildBlockedDnsResponse(requestPacket: ByteArray, parsed: ParsedDnsPacket): ByteArray {
         val dnsReq = requestPacket.copyOfRange(parsed.dnsPayloadOffset, parsed.dnsPayloadOffset + parsed.dnsPayloadLength)
-        // Modify DNS header flags to Response + NXDOMAIN (0x8183)
         dnsReq[2] = 0x81.toByte()
         dnsReq[3] = 0x83.toByte()
         return wrapUdpIpResponse(parsed, dnsReq)
@@ -88,29 +87,25 @@ object DnsPacketParser {
         val totalLen = ipHeaderLen + udpHeaderLen + dnsResponsePayload.size
         val buffer = ByteBuffer.allocate(totalLen)
 
-        // IPv4 Header
-        buffer.put(0x45.toByte()) // Version 4, IHL 5 (20 bytes)
-        buffer.put(0x00.toByte()) // DSCP / ECN
+        buffer.put(0x45.toByte())
+        buffer.put(0x00.toByte())
         buffer.putShort(totalLen.toShort())
-        buffer.putShort(0.toShort()) // Identification
-        buffer.putShort(0x4000.toShort()) // Flags: Don't Fragment
-        buffer.put(64.toByte()) // TTL
-        buffer.put(17.toByte()) // Protocol: UDP
-        buffer.putShort(0.toShort()) // Checksum placeholder (index 10..11)
-        buffer.put(parsed.destIp) // Swap Source & Dest IP
+        buffer.putShort(0.toShort())
+        buffer.putShort(0x4000.toShort())
+        buffer.put(64.toByte())
+        buffer.put(17.toByte())
+        buffer.putShort(0.toShort())
+        buffer.put(parsed.destIp)
         buffer.put(parsed.sourceIp)
 
-        // Compute IPv4 header checksum
         val ipChecksum = calculateIpChecksum(buffer.array(), 0, ipHeaderLen)
         buffer.putShort(10, ipChecksum)
 
-        // UDP Header
-        buffer.putShort(parsed.destPort.toShort()) // Source Port (53)
-        buffer.putShort(parsed.sourcePort.toShort()) // Dest Port
+        buffer.putShort(parsed.destPort.toShort())
+        buffer.putShort(parsed.sourcePort.toShort())
         buffer.putShort((udpHeaderLen + dnsResponsePayload.size).toShort())
-        buffer.putShort(0.toShort()) // UDP Checksum optional in IPv4 (0 = disabled)
+        buffer.putShort(0.toShort())
 
-        // DNS Payload
         buffer.put(dnsResponsePayload)
 
         return buffer.array()

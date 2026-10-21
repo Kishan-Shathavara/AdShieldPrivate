@@ -1,4 +1,4 @@
-package com.private.adshield.vpn
+package com.kishan.adshield.vpn
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,10 +11,10 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import androidx.core.app.NotificationCompat
-import com.private.adshield.MainActivity
-import com.private.adshield.data.AppDatabase
-import com.private.adshield.data.BlocklistManager
-import com.private.adshield.data.DnsLog
+import com.kishan.adshield.MainActivity
+import com.kishan.adshield.data.AppDatabase
+import com.kishan.adshield.data.BlocklistManager
+import com.kishan.adshield.data.DnsLog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.FileInputStream
@@ -26,8 +26,8 @@ import java.net.InetAddress
 class AdBlockVpnService : VpnService() {
 
     companion object {
-        const val ACTION_START = "com.private.adshield.START_VPN"
-        const val ACTION_STOP = "com.private.adshield.STOP_VPN"
+        const val ACTION_START = "com.kishan.adshield.START_VPN"
+        const val ACTION_STOP = "com.kishan.adshield.STOP_VPN"
         val isRunningFlow = MutableStateFlow(false)
     }
 
@@ -84,7 +84,7 @@ class AdBlockVpnService : VpnService() {
                 .setMtu(1500)
                 .addAddress("10.111.222.1", 24)
                 .addDnsServer("10.111.222.2")
-                .addRoute("10.111.222.2", 32) // Intercept only DNS queries for zero battery drain
+                .addRoute("10.111.222.2", 32)
 
             vpnInterface = builder.establish()
             runPacketLoop()
@@ -166,7 +166,7 @@ class AdBlockVpnService : VpnService() {
         var socket: DatagramSocket? = null
         try {
             socket = DatagramSocket()
-            protect(socket) // Crucial: bypass VPN interface for upstream query
+            protect(socket)
             socket.soTimeout = 4000
 
             val dnsPayload = rawPacket.copyOfRange(

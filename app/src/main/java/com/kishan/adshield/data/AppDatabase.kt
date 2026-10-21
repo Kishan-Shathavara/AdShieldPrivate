@@ -1,4 +1,4 @@
-package com.private.adshield.data
+package com.kishan.adshield.data
 
 import android.content.Context
 import androidx.room.*
@@ -11,14 +11,14 @@ data class DnsLog(
     val appName: String,
     val packageName: String,
     val isBlocked: Boolean,
-    val type: String = "DNS", // "DNS" or "YOUTUBE"
+    val type: String = "DNS",
     val timestamp: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "custom_rules")
 data class CustomRule(
     @PrimaryKey val domain: String,
-    val isBlocked: Boolean // true = blacklist, false = whitelist
+    val isBlocked: Boolean
 )
 
 @Dao

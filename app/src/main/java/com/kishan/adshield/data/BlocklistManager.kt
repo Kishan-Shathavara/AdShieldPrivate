@@ -1,4 +1,4 @@
-package com.private.adshield.data
+package com.kishan.adshield.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -19,12 +19,12 @@ object BlocklistManager {
         "tpc.googlesyndication.com", "app-measurement.com", "analytics.google.com",
         "ads.youtube.com", "youtube.cleverads.vn", "ad.doubleclick.net", "static.doubleclick.net",
         "m.doubleclick.net", "mediavisor.doubleclick.net", "adclick.g.doubleclick.net",
-        "ads.facebook.com", "an.facebook.com", "graph.facebook.com", "pixel.facebook.com",
+        "ads.facebook.com", "an.facebook.com", "pixel.facebook.com",
         "ads-api.twitter.com", "advertising.twitter.com", "ads.linkedin.com",
         "ads.tiktok.com", "analytics.tiktok.com", "log.byteoversea.com",
         "unityads.unity3d.com", "adserver.unityads.unity3d.com", "auction.unityads.unity3d.com",
         "config.unityads.unity3d.com", "webview.unityads.unity3d.com",
-        "ads.mopub.com", "ads.inmobi.com", "config.inmobi.com", "ef-us.inmobi.com",
+        "ads.mopub.com", "ads.inmobi.com", "config.inmobi.com",
         "applovin.com", "rt.applovin.com", "d.applovin.com", "a.applovin.com",
         "ads.vungle.com", "api.vungle.com", "ingest.sentry.io", "crashlyticsreports-pa.googleapis.com",
         "events.mz.unity3d.com", "adc3-launch.adcolony.com", "events3alt.adcolony.com",
@@ -33,7 +33,7 @@ object BlocklistManager {
         "s.amazon-adsystem.com", "ad.apsalar.com", "e.crashlytics.com", "settings.crashlytics.com",
         "scorecardresearch.com", "sb.scorecardresearch.com", "b.scorecardresearch.com",
         "outbrain.com", "widgets.outbrain.com", "taboola.com", "trc.taboola.com",
-        "nr-data.net", "bam.nr-data.net", "criteo.com", "dis.criteo.com", "gum.criteo.com",
+        "criteo.com", "dis.criteo.com", "gum.criteo.com",
         "bidswitch.net", "rubiconproject.com", "fastlane.rubiconproject.com",
         "openx.net", "pubmatic.com", "ads.pubmatic.com", "adnxs.com", "ib.adnxs.com",
         "smartadserver.com", "ads.yahoo.com", "analytics.yahoo.com", "gemini.yahoo.com",
@@ -74,7 +74,6 @@ object BlocklistManager {
         if (whitelistedDomains.contains(clean)) return false
         if (blockedDomains.contains(clean)) return true
 
-        // Check parent subdomains (e.g. sub.doubleclick.net -> doubleclick.net)
         var parts = clean.split(".")
         while (parts.size >= 2) {
             val candidate = parts.joinToString(".")

@@ -1,4 +1,4 @@
-package com.private.adshield
+package com.kishan.adshield
 
 import android.app.Activity
 import android.content.Intent
@@ -10,12 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -26,12 +24,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.private.adshield.accessibility.YouTubeAdSkipService
-import com.private.adshield.data.AppDatabase
-import com.private.adshield.data.BlocklistManager
-import com.private.adshield.data.CustomRule
-import com.private.adshield.data.DnsLog
-import com.private.adshield.vpn.AdBlockVpnService
+import com.kishan.adshield.accessibility.YouTubeAdSkipService
+import com.kishan.adshield.data.AppDatabase
+import com.kishan.adshield.data.BlocklistManager
+import com.kishan.adshield.data.CustomRule
+import com.kishan.adshield.data.DnsLog
+import com.kishan.adshield.vpn.AdBlockVpnService
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -60,7 +58,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdShieldApp() {
     val context = LocalContext.current
@@ -94,7 +91,7 @@ fun AdShieldApp() {
         }
     }
 
-    val toggleVpn = {
+    val toggleVpn: () -> Unit = {
         if (isVpnRunning) {
             val intent = Intent(context, AdBlockVpnService::class.java).apply {
                 action = AdBlockVpnService.ACTION_STOP
@@ -230,7 +227,6 @@ fun DashboardTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Main DNS VPN Card
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.elevatedCardColors(
@@ -269,7 +265,6 @@ fun DashboardTab(
             }
         }
 
-        // Stats Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -298,7 +293,6 @@ fun DashboardTab(
             }
         }
 
-        // YouTube Auto-Skipper Card
         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -490,7 +484,6 @@ fun RulesTab(
             }
         }
 
-        // Custom Domain Input
         OutlinedTextField(
             value = domainInput,
             onValueChange = { domainInput = it },

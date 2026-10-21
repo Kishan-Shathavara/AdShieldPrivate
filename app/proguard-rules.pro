@@ -1,1 +1,1 @@
--keep class com.private.adshield.data.** { *; }
+-keep class com.kishan.adshield.data.** { *; }
