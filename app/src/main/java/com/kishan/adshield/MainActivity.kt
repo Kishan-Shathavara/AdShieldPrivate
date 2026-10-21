@@ -525,7 +525,7 @@ fun DashboardTab(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFFF5252))
                             Spacer(Modifier.width(10.dp))
-                            Text("YouTube Ad Auto-Skipper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("YouTube & Spotify Ad Skipper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Badge(
                             containerColor = if (isYtSkipEnabled) Color(0xFF00E5FF) else Color(0xFF334155),
@@ -540,7 +540,7 @@ fun DashboardTab(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Automatically clicks 'Skip Ad' buttons in official YouTube & YouTube Music in milliseconds without any user taps.",
+                        "Auto-clicks 'Skip Ad' buttons in YouTube, dismisses ad popups, and auto-mutes Spotify audio ads hands-free.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF94A3B8)
                     )
@@ -555,7 +555,7 @@ fun DashboardTab(
                     ) {
                         Icon(Icons.Default.SettingsAccessibility, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable in Accessibility Settings")
+                        Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable YouTube & Spotify Auto-Skipper")
                     }
                 }
             }

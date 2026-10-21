@@ -37,7 +37,7 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private val skipTexts = listOf(
         "Skip", "Skip ad", "Skip ads", "Skip Ad", "Skip Ads",
-        "Skip in", "Skip advertisement", "Close", "Dismiss", "Close ad"
+        "Skip in", "Skip advertisement", "Close", "Dismiss", "Close ad", "No thanks"
     )
 
     override fun onServiceConnected() {
@@ -47,13 +47,16 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val rootNode = rootInActiveWindow ?: return
+        val pkg = rootNode.packageName?.toString() ?: ""
+        val isSpotify = pkg.contains("spotify")
+        val appName = if (isSpotify) "Spotify" else "YouTube"
 
         // 1. Check for Skip Buttons by View ID
         for (id in skipButtonIds) {
             val nodes = rootNode.findAccessibilityNodeInfosByViewId(id)
             for (node in nodes) {
                 if (clickNodeOrParent(node)) {
-                    logYouTubeSkip("Skipped YouTube Ad")
+                    logAdSkip("Skipped $appName Ad", appName, pkg)
                     unmuteAudioIfMuted()
                     return
                 }
@@ -68,7 +71,7 @@ class YouTubeAdSkipService : AccessibilityService() {
                 val desc = node.contentDescription?.toString()?.trim() ?: ""
                 if (skipTexts.any { it.equals(nodeText, ignoreCase = true) || it.equals(desc, ignoreCase = true) }) {
                     if (clickNodeOrParent(node)) {
-                        logYouTubeSkip("Skipped YouTube Ad ('${if (nodeText.isNotEmpty()) nodeText else desc}')")
+                        logAdSkip("Skipped $appName Ad ('${if (nodeText.isNotEmpty()) nodeText else desc}')", appName, pkg)
                         unmuteAudioIfMuted()
                         return
                     }
@@ -76,14 +79,14 @@ class YouTubeAdSkipService : AccessibilityService() {
             }
         }
 
-        // 3. Handle Auto-Mute during unskippable ads if enabled
+        // 3. Handle Auto-Mute during unskippable ads (YouTube or Spotify) if enabled
         if (AdShieldPreferences.isYtAutoMuteEnabled(applicationContext)) {
-            handleAdAudioMute(rootNode)
+            handleAdAudioMute(rootNode, isSpotify, appName, pkg)
         }
     }
 
-    private fun handleAdAudioMute(rootNode: AccessibilityNodeInfo) {
-        val adIndicators = listOf("Ad", "Sponsored", "Ad 1 of", "Ad 2 of")
+    private fun handleAdAudioMute(rootNode: AccessibilityNodeInfo, isSpotify: Boolean, appName: String, pkg: String) {
+        val adIndicators = listOf("Ad", "Sponsored", "Ad 1 of", "Ad 2 of", "Advertisement")
         var isAdPlaying = false
 
         for (indicator in adIndicators) {
@@ -99,6 +102,11 @@ class YouTubeAdSkipService : AccessibilityService() {
             previousVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
             isAudioMutedByAdShield = true
+            logAdSkip(
+                detail = "Auto-Muted $appName Audio/Video Ad",
+                appName = appName,
+                pkgName = if (pkg.isNotEmpty()) pkg else "com.spotify.music"
+            )
         } else if (!isAdPlaying && isAudioMutedByAdShield) {
             unmuteAudioIfMuted()
         }
@@ -129,7 +137,7 @@ class YouTubeAdSkipService : AccessibilityService() {
         return false
     }
 
-    private fun logYouTubeSkip(detail: String) {
+    private fun logAdSkip(detail: String, appName: String, pkgName: String) {
         val now = System.currentTimeMillis()
         if (now - lastSkipTimestamp < 2000) return
         lastSkipTimestamp = now
@@ -139,8 +147,8 @@ class YouTubeAdSkipService : AccessibilityService() {
                 AppDatabase.getInstance(applicationContext).dao().insertLog(
                     DnsLog(
                         domain = detail,
-                        appName = "YouTube",
-                        packageName = "com.google.android.youtube",
+                        appName = appName,
+                        packageName = pkgName,
                         isBlocked = true,
                         reason = "ACCESSIBILITY-SKIP"
                     )

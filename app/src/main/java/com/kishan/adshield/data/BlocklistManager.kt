@@ -75,7 +75,12 @@ object BlocklistManager {
         "amplitude.com", "api.amplitude.com", "segment.io", "api.segment.io",
         "braze.com", "sdk.iad-01.braze.com", "onesignal.com", "clevertap.com", "moengage.com",
         "e.crashlytics.com", "settings.crashlytics.com", "crashlyticsreports-pa.googleapis.com",
-        "ingest.sentry.io"
+        "ingest.sentry.io",
+        // Spotify In-App Ad, Telemetry & Tracking Endpoints
+        "ads-fa.spotify.com", "audio-fa.scdn.co", "video-fa.scdn.co",
+        "adeventtracker.spotify.com", "analytics.spotify.com", "log.spotify.com",
+        "crashdump.spotify.com", "omgm.spotify.com", "audio-fa.spotify.com",
+        "adstudio.spotify.com", "heads4-ak.spotify.com.edgesuite.net"
     )
 
     // Real-Time Intelligent Ad & Tracker Heuristic Pattern

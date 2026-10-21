@@ -80,10 +80,12 @@ If you prefer building locally:
 - Auto-restarts after phone reboots or package updates via [`BootReceiver.kt`](file:///app/src/main/java/com/kishan/adshield/receiver/BootReceiver.kt).
 - Includes 1-tap Battery Optimization Whitelist button to exempt AdShield from aggressive OEM battery killers (MIUI, OneUI, OxygenOS).
 
-### 5. YouTube Ad Auto-Skipper & Auto-Mute
-- Lightweight accessibility service ([`YouTubeAdSkipService.kt`](file:///app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt)) that detects and auto-clicks YouTube & YouTube Music "Skip Ad" buttons within milliseconds.
-- Supports all modern ID variants (`skip_ad_button`, `modern_skip_ad_button`, `countdown_skip_ad_button`, `companion_ad_close_button`) and localized text triggers.
-- Optional **Auto-Mute**: Automatically mutes device media volume during unskippable video ads and restores volume the instant the ad ends or is skipped.
+### 5. YouTube & Spotify Ad Auto-Skipper & Auto-Mute
+- Lightweight accessibility service ([`YouTubeAdSkipService.kt`](file:///app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt)) that detects and auto-clicks YouTube & YouTube Music "Skip Ad" buttons within milliseconds, and auto-dismisses popups.
+- **In-App Spotify Ad Blocking**:
+  - **DNS Layer**: Pre-loaded to intercept and block Spotify's dedicated ad, video, telemetry, and tracking domains (`ads-fa.spotify.com`, `audio-fa.scdn.co`, `video-fa.scdn.co`, `adeventtracker.spotify.com`, `log.spotify.com`, `analytics.spotify.com`, `crashdump.spotify.com`, `omgm.spotify.com`, etc.) eliminating banner ads and tracking.
+  - **Audio Ad Auto-Mute**: When an audio ad plays between songs, AdShield detects the `"Advertisement"` / `"Sponsored"` state in Spotify (`com.spotify.music`) and **automatically mutes device volume** in milliseconds, then automatically restores original volume the instant normal music playback resumes!
+- Supports all modern ID variants (`skip_ad_button`, `modern_skip_ad_button`, `countdown_skip_ad_button`, `companion_ad_close_button`) and localized text triggers ("Skip", "Skip ad", "Close", "Dismiss").
 
 ### 6. Modern Futuristic Cyberpunk UI & Personal Power Controls
 - **Shield Tab**: Pulsing cyber-shield emblem, master firewall switch, 4-metric counter grid (Ads Blocked, AI Discovered, YT Skipped, Allowed), and active defense status badges.
