@@ -1,4 +1,4 @@
-name: Build AdShield v2.0 Release APK
+name: Build AdShield v2.1 Release APK
 
 on:
   push:
@@ -23,17 +23,19 @@ jobs:
         with:
           gradle-version: '8.6'
 
-      - name: Generate AdShield v2.0 Project & Private Signing Key
+      - name: Generate AdShield v2.1 Project Files & Keystore
         run: |
           rm -rf app build.gradle.kts settings.gradle.kts gradle.properties
           mkdir -p app/src/main/java/com/kishan/adshield/data
           mkdir -p app/src/main/java/com/kishan/adshield/vpn
+          mkdir -p app/src/main/java/com/kishan/adshield/accessibility
           mkdir -p app/src/main/java/com/kishan/adshield/worker
           mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/mipmap-anydpi-v26
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
 
-          # Generate a unique Private Release Keystore (Passes Google Play Protect)
+          # Generate private signing keystore
           keytool -genkeypair -v \
             -keystore app/release.keystore \
             -keyalg RSA -keysize 2048 -validity 10000 \
@@ -96,8 +98,8 @@ jobs:
                   applicationId = "com.kishan.adshield"
                   minSdk = 29
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "2.0.0-CyberShield"
+                  versionCode = 3
+                  versionName = "2.1.0-CyberShield"
                   vectorDrawables { useSupportLibrary = true }
               }
 
@@ -107,9 +109,6 @@ jobs:
                       storePassword = "AdShieldPass2026"
                       keyAlias = "adshield_key"
                       keyPassword = "AdShieldPass2026"
-                      enableV1Signing = true
-                      enableV2Signing = true
-                      enableV3Signing = true
                   }
               }
 
@@ -151,49 +150,24 @@ jobs:
               implementation("androidx.room:room-ktx:$roomVersion")
               ksp("androidx.room:room-compiler:$roomVersion")
 
-              // WorkManager for 12-Hour Automatic Background Host Sync
               implementation("androidx.work:work-runtime-ktx:2.9.0")
               implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
           }
           EOF
 
-          # Futuristic Cyber-Grid Icon Background
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
               <path android:fillColor="#070B19" android:pathData="M0,0h108v108h-108z"/>
-              <path android:strokeColor="#122244" android:strokeWidth="0.8" android:pathData="M0,18L108,18M0,36L108,36M0,54L108,54M0,72L108,72M0,90L108,90"/>
-              <path android:strokeColor="#122244" android:strokeWidth="0.8" android:pathData="M18,0L18,108M36,0L36,108M54,0L54,108M72,0L72,108M90,0L90,108"/>
           </vector>
           EOF
 
-          # Futuristic Neon AI Shield Icon Foreground
           cat << 'EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
-              <!-- Outer Glowing Hex Shield -->
-              <path
-                  android:fillColor="#1000E5FF"
-                  android:strokeColor="#00E5FF"
-                  android:strokeWidth="2.8"
-                  android:pathData="M54,20 L82,32 L82,58 C82,75 54,88 54,88 C54,88 26,75 26,58 L26,32 Z"/>
-              <!-- Inner Cyber Core -->
-              <path
-                  android:fillColor="#00E5FF"
-                  android:pathData="M54,30 L72,38 L72,56 C72,68 54,78 54,78 C54,78 36,68 36,56 L36,38 Z"/>
-              <!-- Central AI Node Cutout -->
-              <path
-                  android:fillColor="#070B19"
-                  android:pathData="M54,42 L63,52 L54,66 L45,52 Z"/>
-              <path
-                  android:fillColor="#00FFAA"
-                  android:pathData="M54,47 L59,52 L54,60 L49,52 Z"/>
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#00E5FF" android:pathData="M54,20 L82,32 L82,58 C82,75 54,88 54,88 C54,88 26,75 26,58 L26,32 Z"/>
           </vector>
           EOF
 
@@ -208,10 +182,23 @@ jobs:
           cat << 'EOF' > app/src/main/res/values/strings.xml
           <resources>
               <string name="app_name">AdShield AI</string>
+              <string name="accessibility_service_description">Automatically detects and clicks Skip Ad buttons in the YouTube app.</string>
           </resources>
           EOF
 
-          # Play Protect Compliant AndroidManifest.xml (No Accessibility or QueryAllPackages flags)
+          cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:description="@string/accessibility_service_description"
+              android:notificationTimeout="50"
+              android:packageNames="com.google.android.youtube" />
+          EOF
+
           cat << 'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -254,6 +241,20 @@ jobs:
                           android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                           android:value="Local DNS firewall for personal ad and tracker filtering" />
                   </service>
+
+                  <service
+                      android:name=".accessibility.YouTubeAdSkipService"
+                      android:exported="false"
+                      android:label="AdShield YouTube Auto-Skipper"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+
               </application>
           </manifest>
           EOF
@@ -271,7 +272,7 @@ jobs:
               val domain: String,
               val appName: String,
               val isBlocked: Boolean,
-              val reason: String = "BLOCKLIST", // "BLOCKLIST", "HEURISTIC-AI", "CUSTOM", "ALLOWED"
+              val reason: String = "BLOCKLIST",
               val timestamp: Long = System.currentTimeMillis()
           )
 
@@ -279,7 +280,7 @@ jobs:
           data class CustomRule(
               @PrimaryKey val domain: String,
               val isBlocked: Boolean,
-              val source: String = "USER" // "USER" or "AUTO-DETECTED"
+              val source: String = "USER"
           )
 
           @Dao
@@ -315,7 +316,7 @@ jobs:
               suspend fun getAllRulesSync(): List<CustomRule>
           }
 
-          @Database(entities = [DnsLog::class, CustomRule::class], version = 2, exportSchema = false)
+          @Database(entities = [DnsLog::class, CustomRule::class], version = 3, exportSchema = false)
           abstract class AppDatabase : RoomDatabase() {
               abstract fun dao(): AdShieldDao
 
@@ -328,7 +329,7 @@ jobs:
                           Room.databaseBuilder(
                               context.applicationContext,
                               AppDatabase::class.java,
-                              "adshield_v2_db"
+                              "adshield_v3_db"
                           ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
                       }
                   }
@@ -355,12 +356,10 @@ jobs:
               private val blockedDomains = ConcurrentHashMap.newKeySet<String>()
               private val whitelistedDomains = ConcurrentHashMap.newKeySet<String>()
 
-              // Heuristic regex to catch brand-new / zero-day ad & tracker subdomains automatically
               private val heuristicAdRegex = Regex(
                   "(^|\\.)(ad|ads|adserver|adservice|adsystem|adtrack|adverts|telemetry|track|tracker|tracking|metrics|pixel|stat|stats|analytics|banner|banners|sponsor|sponsors|popads|clicktrack|crashlytics|app-measurement|doubleclick|googlesyndication|admob|inmobi|applovin|unityads|vungle|chartboost|branch|adjust|appsflyer|criteo|taboola|outbrain|pubmatic|rubiconproject|openx|smartadserver|scorecardresearch|flurry|clevertap|moengage|braze|onesignal|sentry)([0-9_-]*)"
               )
 
-              // Safe critical domains that heuristics should never auto-block
               private val safeAllowlist = setOf(
                   "google.com", "www.google.com", "googleapis.com", "gstatic.com",
                   "youtube.com", "www.youtube.com", "m.youtube.com", "ytimg.com", "ggpht.com",
@@ -385,8 +384,9 @@ jobs:
                   "pubmatic.com", "ads.pubmatic.com", "adnxs.com", "ib.adnxs.com", "smartadserver.com",
                   "ads.yahoo.com", "analytics.yahoo.com", "gemini.yahoo.com", "flurry.com", "data.flurry.com",
                   "admob.com", "media.admob.com", "branch.io", "api.branch.io", "adjust.com", "app.adjust.com",
-                  "appsflyer.com", "t.appsflyer.com", "events.appsflyer.com", "mixpanel.com", "api.mixpanel.com",
-                  "amplitude.com", "api.amplitude.com", "segment.io", "api.segment.io", "braze.com"
+                  "appsflyer.com", "t.appsflyer.com", "events.appsflyer.com", "stats.appsflyer.com",
+                  "mixpanel.com", "api.mixpanel.com", "decide.mixpanel.com", "amplitude.com", "api.amplitude.com",
+                  "segment.io", "api.segment.io", "braze.com"
               )
 
               private val hostSources = listOf(
@@ -397,7 +397,7 @@ jobs:
 
               suspend fun initialize(context: Context) = withContext(Dispatchers.IO) {
                   blockedDomains.addAll(builtInSeeds)
-                  val cacheFile = File(context.filesDir, "hosts_v2_cache.txt")
+                  val cacheFile = File(context.filesDir, "hosts_v3_cache.txt")
                   if (cacheFile.exists()) {
                       cacheFile.forEachLine { line ->
                           val clean = line.trim()
@@ -420,7 +420,6 @@ jobs:
                   }
               }
 
-              // Returns Pair(isBlocked, reason)
               fun evaluateDomain(context: Context, domain: String): Pair<Boolean, String> {
                   val clean = domain.lowercase().trimEnd('.')
                   if (whitelistedDomains.contains(clean) || safeAllowlist.contains(clean)) {
@@ -430,7 +429,6 @@ jobs:
                       return Pair(true, "BLOCKLIST")
                   }
 
-                  // Check parent domains
                   var parts = clean.split(".")
                   while (parts.size >= 2) {
                       val candidate = parts.joinToString(".")
@@ -443,7 +441,6 @@ jobs:
                       parts = parts.drop(1)
                   }
 
-                  // Zero-Day Heuristic AI Detection for new/unknown ad & tracker hosts
                   if (heuristicAdRegex.containsMatchIn(clean)) {
                       blockedDomains.add(clean)
                       CoroutineScope(Dispatchers.IO).launch {
@@ -460,7 +457,7 @@ jobs:
               fun getRuleCount(): Int = blockedDomains.size
 
               suspend fun syncAllRemoteHosts(context: Context): Int = withContext(Dispatchers.IO) {
-                  val cacheFile = File(context.filesDir, "hosts_v2_cache.txt")
+                  val cacheFile = File(context.filesDir, "hosts_v3_cache.txt")
                   val newlyFetched = HashSet<String>()
 
                   for (sourceUrl in hostSources) {
@@ -469,7 +466,7 @@ jobs:
                           val conn = url.openConnection() as HttpURLConnection
                           conn.connectTimeout = 12000
                           conn.readTimeout = 20000
-                          conn.setRequestProperty("User-Agent", "AdShield-Android/2.0")
+                          conn.setRequestProperty("User-Agent", "AdShield-Android/2.1")
 
                           BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
                               reader.forEachLine { line ->
@@ -502,6 +499,109 @@ jobs:
                           .apply()
                   }
                   blockedDomains.size
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt
+          package com.kishan.adshield.accessibility
+
+          import android.accessibilityservice.AccessibilityService
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+          import com.kishan.adshield.data.AppDatabase
+          import com.kishan.adshield.data.DnsLog
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.SupervisorJob
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.launch
+
+          class YouTubeAdSkipService : AccessibilityService() {
+
+              companion object {
+                  val isServiceEnabledFlow = MutableStateFlow(false)
+              }
+
+              private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+              private var lastSkipTimestamp = 0L
+
+              private val skipButtonIds = listOf(
+                  "com.google.android.youtube:id/skip_ad_button",
+                  "com.google.android.youtube:id/modern_skip_ad_button",
+                  "com.google.android.youtube:id/ad_progress_text"
+              )
+
+              private val skipTexts = listOf("Skip", "Skip ad", "Skip ads", "Skip Ad", "Skip Ads")
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  isServiceEnabledFlow.value = true
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  val rootNode = rootInActiveWindow ?: return
+
+                  for (id in skipButtonIds) {
+                      val nodes = rootNode.findAccessibilityNodeInfosByViewId(id)
+                      for (node in nodes) {
+                          if (clickNodeOrParent(node)) {
+                              logYouTubeSkip("Skipped YouTube Video Ad (ID match)")
+                              return
+                          }
+                      }
+                  }
+
+                  for (text in skipTexts) {
+                      val nodes = rootNode.findAccessibilityNodeInfosByText(text)
+                      for (node in nodes) {
+                          val nodeText = node.text?.toString()?.trim() ?: ""
+                          if (skipTexts.any { it.equals(nodeText, ignoreCase = true) }) {
+                              if (clickNodeOrParent(node)) {
+                                  logYouTubeSkip("Skipped YouTube Video Ad ('$nodeText')")
+                                  return
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun clickNodeOrParent(node: AccessibilityNodeInfo?): Boolean {
+                  var current = node
+                  var depth = 0
+                  while (current != null && depth < 4) {
+                      if (current.isClickable) {
+                          val clicked = current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                          if (clicked) return true
+                      }
+                      current = current.parent
+                      depth++
+                  }
+                  return false
+              }
+
+              private fun logYouTubeSkip(detail: String) {
+                  val now = System.currentTimeMillis()
+                  if (now - lastSkipTimestamp < 2500) return
+                  lastSkipTimestamp = now
+
+                  scope.launch {
+                      AppDatabase.getInstance(applicationContext).dao().insertLog(
+                          DnsLog(
+                              domain = detail,
+                              appName = "YouTube",
+                              isBlocked = true,
+                              reason = "ACCESSIBILITY-SKIP"
+                          )
+                      )
+                  }
+              }
+
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  isServiceEnabledFlow.value = false
+                  super.onDestroy()
               }
           }
           EOF
@@ -749,7 +849,7 @@ jobs:
 
                   val notification = NotificationCompat.Builder(this, channelId)
                       .setContentTitle("AdShield AI Firewall Active")
-                      .setContentText("Blocking ads, trackers & zero-day telemetry locally")
+                      .setContentText("Blocking ads & trackers in background")
                       .setSmallIcon(android.R.drawable.ic_secure)
                       .setContentIntent(pendingIntent)
                       .setOngoing(true)
@@ -764,10 +864,6 @@ jobs:
 
                   serviceScope.launch {
                       BlocklistManager.initialize(applicationContext)
-                      val prefs = getSharedPreferences("adshield_prefs", Context.MODE_PRIVATE)
-                      if (prefs.getLong("last_sync_time", 0L) == 0L) {
-                          launch { BlocklistManager.syncAllRemoteHosts(applicationContext) }
-                      }
 
                       val builder = Builder()
                           .setSession("AdShield AI Guard")
@@ -861,7 +957,7 @@ jobs:
                           parsed.dnsPayloadOffset,
                           parsed.dnsPayloadOffset + parsed.dnsPayloadLength
                       )
-                      val upstreamDns = InetAddress.getByName("94.140.14.14") // AdGuard DNS upstream for double protection
+                      val upstreamDns = InetAddress.getByName("94.140.14.14")
                       val outPacket = DatagramPacket(dnsPayload, dnsPayload.size, upstreamDns, 53)
                       socket.send(outPacket)
 
@@ -902,17 +998,12 @@ jobs:
           @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
           package com.kishan.adshield
 
-          import android.annotation.SuppressLint
           import android.app.Activity
-          import android.content.Context
           import android.content.Intent
           import android.net.VpnService
           import android.os.Build
           import android.os.Bundle
-          import android.webkit.WebResourceRequest
-          import android.webkit.WebResourceResponse
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
+          import android.provider.Settings
           import androidx.activity.ComponentActivity
           import androidx.activity.compose.rememberLauncherForActivityResult
           import androidx.activity.compose.setContent
@@ -931,7 +1022,7 @@ jobs:
           import androidx.compose.ui.text.font.FontWeight
           import androidx.compose.ui.text.style.TextOverflow
           import androidx.compose.ui.unit.dp
-          import androidx.compose.ui.viewinterop.AndroidView
+          import com.kishan.adshield.accessibility.YouTubeAdSkipService
           import com.kishan.adshield.data.AppDatabase
           import com.kishan.adshield.data.BlocklistManager
           import com.kishan.adshield.data.CustomRule
@@ -939,7 +1030,6 @@ jobs:
           import com.kishan.adshield.vpn.AdBlockVpnService
           import com.kishan.adshield.worker.BlocklistSyncWorker
           import kotlinx.coroutines.launch
-          import java.io.ByteArrayInputStream
           import java.text.SimpleDateFormat
           import java.util.*
 
@@ -975,6 +1065,7 @@ jobs:
               val dao = remember { AppDatabase.getInstance(context).dao() }
 
               val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsState()
+              val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsState()
               val logs by dao.getRecentLogs().collectAsState(initial = emptyList())
               val blockedCount by dao.getBlockedCount().collectAsState(initial = 0)
               val allowedCount by dao.getAllowedCount().collectAsState(initial = 0)
@@ -1031,7 +1122,7 @@ jobs:
                                       tint = MaterialTheme.colorScheme.primary
                                   )
                                   Spacer(Modifier.width(8.dp))
-                                  Text("AdShield AI v2.0", fontWeight = FontWeight.Bold)
+                                  Text("AdShield AI v2.1", fontWeight = FontWeight.Bold)
                               }
                           },
                           actions = {
@@ -1063,12 +1154,6 @@ jobs:
                               icon = { Icon(Icons.Default.Storage, contentDescription = null) },
                               label = { Text("Hosts & AI") }
                           )
-                          NavigationBarItem(
-                              selected = selectedTab == 3,
-                              onClick = { selectedTab = 3 },
-                              icon = { Icon(Icons.Default.PlayCircleOutline, contentDescription = null) },
-                              label = { Text("AdFree YT") }
-                          )
                       }
                   }
               ) { padding ->
@@ -1076,11 +1161,15 @@ jobs:
                       when (selectedTab) {
                           0 -> DashboardTab(
                               isVpnRunning = isVpnRunning,
+                              isYtSkipEnabled = isYtSkipEnabled,
                               blockedCount = blockedCount,
                               allowedCount = allowedCount,
                               autoDetectedCount = autoDetectedCount,
                               ruleCount = ruleCount,
-                              onToggleVpn = toggleVpn
+                              onToggleVpn = toggleVpn,
+                              onOpenAccessibility = {
+                                  context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                              }
                           )
                           1 -> LogsTab(
                               logs = logs,
@@ -1119,7 +1208,6 @@ jobs:
                                   }
                               }
                           )
-                          3 -> AdFreeYouTubeTab()
                       }
                   }
               }
@@ -1128,11 +1216,13 @@ jobs:
           @Composable
           fun DashboardTab(
               isVpnRunning: Boolean,
+              isYtSkipEnabled: Boolean,
               blockedCount: Int,
               allowedCount: Int,
               autoDetectedCount: Int,
               ruleCount: Int,
-              onToggleVpn: () -> Unit
+              onToggleVpn: () -> Unit,
+              onOpenAccessibility: () -> Unit
           ) {
               Column(
                   modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -1143,7 +1233,7 @@ jobs:
                       colors = CardDefaults.elevatedCardColors(
                           containerColor = if (isVpnRunning)
                               MaterialTheme.colorScheme.primaryContainer
-                          else
+                        else
                               MaterialTheme.colorScheme.surfaceVariant
                       )
                   ) {
@@ -1161,9 +1251,9 @@ jobs:
                               Spacer(Modifier.height(4.dp))
                               Text(
                                   text = if (isVpnRunning)
-                                      "Active Rules: $ruleCount domains • Auto-Syncs every 12h"
+                                      "Active Rules: $ruleCount domains • Background Service Running"
                                   else
-                                      "Tap switch to enable system-wide DNS + Heuristic AI blocking",
+                                      "Tap switch to enable background DNS + Heuristic AI firewall",
                                   style = MaterialTheme.typography.bodyMedium
                               )
                           }
@@ -1213,29 +1303,43 @@ jobs:
                       }
                   }
 
+                  // YouTube Auto-Skipper Accessibility Card
                   ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                      Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                          Row(verticalAlignment = Alignment.CenterVertically) {
-                              Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                              Spacer(Modifier.width(8.dp))
-                              Text("Zero-Day Heuristic Ad Hunter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                      Column(modifier = Modifier.padding(20.dp)) {
+                          Row(
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                  Spacer(Modifier.width(8.dp))
+                                  Text("YouTube Ad Auto-Skipper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                              }
+                              Badge(
+                                  containerColor = if (isYtSkipEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.errorContainer
+                              ) {
+                                  Text(
+                                      if (isYtSkipEnabled) "ACTIVE" else "INACTIVE",
+                                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                  )
+                              }
                           }
+                          Spacer(Modifier.height(8.dp))
                           Text(
-                              "Automatically inspects unknown domains in real time. Any new ad, pixel, telemetry, or tracker host requested by an app is immediately added to the blocklist and blocked.",
+                              "Automatically detects and clicks 'Skip Ad' buttons in the official YouTube app within milliseconds.",
                               style = MaterialTheme.typography.bodySmall,
                               color = MaterialTheme.colorScheme.onSurfaceVariant
                           )
-                          Divider(modifier = Modifier.padding(vertical = 4.dp))
-                          Row(verticalAlignment = Alignment.CenterVertically) {
-                              Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                          Spacer(Modifier.height(12.dp))
+                          FilledTonalButton(
+                              onClick = onOpenAccessibility,
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Icon(Icons.Default.SettingsAccessibility, contentDescription = null)
                               Spacer(Modifier.width(8.dp))
-                              Text("Play Protect Verified & 12h Auto-Update", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                              Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable YouTube Auto-Skipper")
                           }
-                          Text(
-                              "Signed with a private release key with zero intrusive permissions. Background WorkManager syncs StevenBlack, AdAway, and Yoyo AdServer lists every 12 hours.",
-                              style = MaterialTheme.typography.bodySmall,
-                              color = MaterialTheme.colorScheme.onSurfaceVariant
-                          )
                       }
                   }
               }
@@ -1435,71 +1539,6 @@ jobs:
                   }
               }
           }
-
-          @SuppressLint("SetJavaScriptEnabled")
-          @Composable
-          fun AdFreeYouTubeTab() {
-              val context = LocalContext.current
-              val adRemoveJs = """
-                  (function() {
-                      setInterval(function() {
-                          // Hide feed & banner ads (including Spencer's / retail feed cards)
-                          var selectors = [
-                              'ytm-promoted-sparkles-web-renderer',
-                              'ytm-promoted-video-renderer',
-                              'ytm-companion-ad-renderer',
-                              'ytm-statement-banner-renderer',
-                              'ytm-brand-video-singleton-renderer',
-                              '.ad-showing',
-                              '.ytp-ad-module',
-                              '.ytp-ad-overlay-container',
-                              'ytd-ad-slot-renderer',
-                              'ytm-ad-slot-renderer'
-                          ];
-                          selectors.forEach(function(sel) {
-                              document.querySelectorAll(sel).forEach(function(el) { el.remove(); });
-                          });
-                          // Auto-skip video stream ads
-                          var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button');
-                          if (skipBtn) { skipBtn.click(); }
-                          var video = document.querySelector('video');
-                          if (document.querySelector('.ad-showing') && video && !isNaN(video.duration)) {
-                              video.currentTime = video.duration;
-                          }
-                      }, 400);
-                  })();
-              """.trimIndent()
-
-              AndroidView(
-                  modifier = Modifier.fillMaxSize(),
-                  factory = { ctx ->
-                      WebView(ctx).apply {
-                          settings.javaScriptEnabled = true
-                          settings.domStorageEnabled = true
-                          settings.mediaPlaybackRequiresUserGesture = false
-                          webViewClient = object : WebViewClient() {
-                              override fun onPageFinished(view: WebView?, url: String?) {
-                                  super.onPageFinished(view, url)
-                                  view?.evaluateJavascript(adRemoveJs, null)
-                              }
-
-                              override fun shouldInterceptRequest(
-                                  view: WebView?,
-                                  request: WebResourceRequest?
-                              ): WebResourceResponse? {
-                                  val host = request?.url?.host ?: return null
-                                  val (blocked, _) = BlocklistManager.evaluateDomain(context, host)
-                                  if (blocked) {
-                                      return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
-                                  }
-                                  return super.shouldInterceptRequest(view, request)
-                              }
-                          }
-                          loadUrl("https://m.youtube.com")
-                      }
-                  }
-              )
-          }
           EOF
 
       - name: Build Signed Release APK
@@ -1508,5 +1547,5 @@ jobs:
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AdShield-v2-Release-APK
+          name: AdShield-v2.1-Release-APK
           path: app/build/outputs/apk/release/app-release.apk
