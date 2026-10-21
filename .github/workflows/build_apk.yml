@@ -1,4 +1,4 @@
-name: Build AdShield APK
+name: Build AdShield v2.1 Release APK
 
 on:
   push:
@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -23,46 +23,1529 @@ jobs:
         with:
           gradle-version: '8.6'
 
-      - name: Auto-Fix Project Structure & Kotlin Compiler Issues
+      - name: Generate AdShield v2.1 Project Files & Keystore
         run: |
-          # 1. If a .zip file was uploaded directly to the repo, extract it
-          for z in *.zip; do
-            if [ -f "$z" ]; then
-              unzip -o -q "$z"
-            fi
-          done
+          rm -rf app build.gradle.kts settings.gradle.kts gradle.properties
+          mkdir -p app/src/main/java/com/kishan/adshield/data
+          mkdir -p app/src/main/java/com/kishan/adshield/vpn
+          mkdir -p app/src/main/java/com/kishan/adshield/accessibility
+          mkdir -p app/src/main/java/com/kishan/adshield/worker
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/xml
 
-          # 2. Locate settings.gradle.kts (even if nested inside AdShieldPrivate/) and move to root
-          SETTINGS_FILE=$(find . -maxdepth 3 -name "settings.gradle.kts" | head -n 1)
-          if [ -n "$SETTINGS_FILE" ]; then
-            PROJECT_ROOT=$(dirname "$SETTINGS_FILE")
-            if [ "$PROJECT_ROOT" != "." ]; then
-              cp -r "$PROJECT_ROOT"/* .
-              rm -rf "$PROJECT_ROOT"
-            fi
-          fi
+          # Generate private signing keystore
+          keytool -genkeypair -v \
+            -keystore app/release.keystore \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias adshield_key \
+            -storepass AdShieldPass2026 \
+            -keypass AdShieldPass2026 \
+            -dname "CN=Kishan Shathavara, OU=Personal Security, O=AdShieldAI, L=Ahmedabad, ST=GJ, C=IN"
 
-          # 3. Replace reserved keyword 'private' with 'kishan' across all files
-          find . -type f \( -name "*.kt" -o -name "*.kts" -o -name "*.xml" -o -name "*.pro" \) -exec sed -i 's/com\.private\.adshield/com.kishan.adshield/g' {} +
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "AdShieldPrivate"
+          include(":app")
+          EOF
 
-          # 4. Move package folder from com/private to com/kishan
-          if [ -d "app/src/main/java/com/private" ]; then
-            mkdir -p app/src/main/java/com/kishan
-            cp -r app/src/main/java/com/private/* app/src/main/java/com/kishan/
-            rm -rf app/src/main/java/com/private
-          fi
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.3.1" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
+              id("com.google.devtools.ksp") version "1.9.22-1.0.17" apply false
+          }
+          EOF
 
-          # 5. Fix Kotlin compiler errors in MainActivity.kt (toggleVpn return type & file-level ExperimentalMaterial3Api)
-          MAIN_KT="app/src/main/java/com/kishan/adshield/MainActivity.kt"
-          sed -i 's/val toggleVpn = {/val toggleVpn: () -> Unit = {/g' "$MAIN_KT"
-          sed -i 's/@OptIn(ExperimentalMaterial3Api::class)//g' "$MAIN_KT"
-          sed -i '1i @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)' "$MAIN_KT"
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+          cat << 'EOF' > app/proguard-rules.pro
+          -keep class com.kishan.adshield.data.** { *; }
+          -dontwarn javax.naming.**
+          EOF
 
-      - name: Upload APK Artifact
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("com.google.devtools.ksp")
+          }
+
+          android {
+              namespace = "com.kishan.adshield"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.kishan.adshield"
+                  minSdk = 29
+                  targetSdk = 34
+                  versionCode = 3
+                  versionName = "2.1.0-CyberShield"
+                  vectorDrawables { useSupportLibrary = true }
+              }
+
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("release.keystore")
+                      storePassword = "AdShieldPass2026"
+                      keyAlias = "adshield_key"
+                      keyPassword = "AdShieldPass2026"
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+                  debug {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+                  freeCompilerArgs += listOf("-opt-in=androidx.compose.material3.ExperimentalMaterial3Api")
+              }
+              buildFeatures { compose = true }
+              composeOptions { kotlinCompilerExtensionVersion = "1.5.10" }
+              packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+          }
+
+          dependencies {
+              val composeBom = platform("androidx.compose:compose-bom:2024.02.02")
+              implementation(composeBom)
+              implementation("androidx.core:core-ktx:1.12.0")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+              implementation("androidx.activity:activity-compose:1.8.2")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+
+              val roomVersion = "2.6.1"
+              implementation("androidx.room:room-runtime:$roomVersion")
+              implementation("androidx.room:room-ktx:$roomVersion")
+              ksp("androidx.room:room-compiler:$roomVersion")
+
+              implementation("androidx.work:work-runtime-ktx:2.9.0")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_background.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#070B19" android:pathData="M0,0h108v108h-108z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_launcher_foreground.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#00E5FF" android:pathData="M54,20 L82,32 L82,58 C82,75 54,88 54,88 C54,88 26,75 26,58 L26,32 Z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_launcher_background"/>
+              <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">AdShield AI</string>
+              <string name="accessibility_service_description">Automatically detects and clicks Skip Ad buttons in the YouTube app.</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:description="@string/accessibility_service_description"
+              android:notificationTimeout="50"
+              android:packageNames="com.google.android.youtube" />
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:usesCleartextTraffic="false"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".vpn.AdBlockVpnService"
+                      android:exported="false"
+                      android:permission="android.permission.BIND_VPN_SERVICE"
+                      android:foregroundServiceType="specialUse">
+                      <intent-filter>
+                          <action android:name="android.net.VpnService" />
+                      </intent-filter>
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Local DNS firewall for personal ad and tracker filtering" />
+                  </service>
+
+                  <service
+                      android:name=".accessibility.YouTubeAdSkipService"
+                      android:exported="false"
+                      android:label="AdShield YouTube Auto-Skipper"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/data/AppDatabase.kt
+          package com.kishan.adshield.data
+
+          import android.content.Context
+          import androidx.room.*
+          import kotlinx.coroutines.flow.Flow
+
+          @Entity(tableName = "dns_logs")
+          data class DnsLog(
+              @PrimaryKey(autoGenerate = true) val id: Long = 0,
+              val domain: String,
+              val appName: String,
+              val isBlocked: Boolean,
+              val reason: String = "BLOCKLIST",
+              val timestamp: Long = System.currentTimeMillis()
+          )
+
+          @Entity(tableName = "custom_rules")
+          data class CustomRule(
+              @PrimaryKey val domain: String,
+              val isBlocked: Boolean,
+              val source: String = "USER"
+          )
+
+          @Dao
+          interface AdShieldDao {
+              @Insert
+              suspend fun insertLog(log: DnsLog)
+
+              @Query("SELECT * FROM dns_logs ORDER BY timestamp DESC LIMIT 400")
+              fun getRecentLogs(): Flow<List<DnsLog>>
+
+              @Query("SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1")
+              fun getBlockedCount(): Flow<Int>
+
+              @Query("SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 0")
+              fun getAllowedCount(): Flow<Int>
+
+              @Query("SELECT COUNT(*) FROM custom_rules WHERE source = 'AUTO-DETECTED'")
+              fun getAutoDetectedCount(): Flow<Int>
+
+              @Query("DELETE FROM dns_logs")
+              suspend fun clearLogs()
+
+              @Insert(onConflict = OnConflictStrategy.REPLACE)
+              suspend fun insertRule(rule: CustomRule)
+
+              @Delete
+              suspend fun deleteRule(rule: CustomRule)
+
+              @Query("SELECT * FROM custom_rules ORDER BY source ASC, domain ASC")
+              fun getAllRules(): Flow<List<CustomRule>>
+
+              @Query("SELECT * FROM custom_rules")
+              suspend fun getAllRulesSync(): List<CustomRule>
+          }
+
+          @Database(entities = [DnsLog::class, CustomRule::class], version = 3, exportSchema = false)
+          abstract class AppDatabase : RoomDatabase() {
+              abstract fun dao(): AdShieldDao
+
+              companion object {
+                  @Volatile
+                  private var INSTANCE: AppDatabase? = null
+
+                  fun getInstance(context: Context): AppDatabase {
+                      return INSTANCE ?: synchronized(this) {
+                          Room.databaseBuilder(
+                              context.applicationContext,
+                              AppDatabase::class.java,
+                              "adshield_v3_db"
+                          ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/data/BlocklistManager.kt
+          package com.kishan.adshield.data
+
+          import android.content.Context
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
+          import java.io.BufferedReader
+          import java.io.File
+          import java.io.InputStreamReader
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.concurrent.ConcurrentHashMap
+
+          object BlocklistManager {
+              private val blockedDomains = ConcurrentHashMap.newKeySet<String>()
+              private val whitelistedDomains = ConcurrentHashMap.newKeySet<String>()
+
+              private val heuristicAdRegex = Regex(
+                  "(^|\\.)(ad|ads|adserver|adservice|adsystem|adtrack|adverts|telemetry|track|tracker|tracking|metrics|pixel|stat|stats|analytics|banner|banners|sponsor|sponsors|popads|clicktrack|crashlytics|app-measurement|doubleclick|googlesyndication|admob|inmobi|applovin|unityads|vungle|chartboost|branch|adjust|appsflyer|criteo|taboola|outbrain|pubmatic|rubiconproject|openx|smartadserver|scorecardresearch|flurry|clevertap|moengage|braze|onesignal|sentry)([0-9_-]*)"
+              )
+
+              private val safeAllowlist = setOf(
+                  "google.com", "www.google.com", "googleapis.com", "gstatic.com",
+                  "youtube.com", "www.youtube.com", "m.youtube.com", "ytimg.com", "ggpht.com",
+                  "googlevideo.com", "github.com", "raw.githubusercontent.com", "whatsapp.net", "whatsapp.com"
+              )
+
+              private val builtInSeeds = listOf(
+                  "googleads.g.doubleclick.net", "pagead2.googlesyndication.com", "adservice.google.com",
+                  "tpc.googlesyndication.com", "app-measurement.com", "analytics.google.com",
+                  "ads.youtube.com", "ad.doubleclick.net", "static.doubleclick.net", "m.doubleclick.net",
+                  "mediavisor.doubleclick.net", "adclick.g.doubleclick.net", "ads.facebook.com",
+                  "an.facebook.com", "pixel.facebook.com", "ads-api.twitter.com", "advertising.twitter.com",
+                  "ads.tiktok.com", "analytics.tiktok.com", "log.byteoversea.com", "unityads.unity3d.com",
+                  "adserver.unityads.unity3d.com", "auction.unityads.unity3d.com", "config.unityads.unity3d.com",
+                  "ads.mopub.com", "ads.inmobi.com", "config.inmobi.com", "applovin.com", "rt.applovin.com",
+                  "d.applovin.com", "a.applovin.com", "ads.vungle.com", "api.vungle.com", "ingest.sentry.io",
+                  "crashlyticsreports-pa.googleapis.com", "events.mz.unity3d.com", "adc3-launch.adcolony.com",
+                  "ads.chartboost.com", "live.chartboost.com", "amazon-adsystem.com", "aax-us-east.amazon-adsystem.com",
+                  "e.crashlytics.com", "settings.crashlytics.com", "scorecardresearch.com", "sb.scorecardresearch.com",
+                  "outbrain.com", "widgets.outbrain.com", "taboola.com", "trc.taboola.com", "criteo.com",
+                  "dis.criteo.com", "gum.criteo.com", "bidswitch.net", "rubiconproject.com", "openx.net",
+                  "pubmatic.com", "ads.pubmatic.com", "adnxs.com", "ib.adnxs.com", "smartadserver.com",
+                  "ads.yahoo.com", "analytics.yahoo.com", "gemini.yahoo.com", "flurry.com", "data.flurry.com",
+                  "admob.com", "media.admob.com", "branch.io", "api.branch.io", "adjust.com", "app.adjust.com",
+                  "appsflyer.com", "t.appsflyer.com", "events.appsflyer.com", "stats.appsflyer.com",
+                  "mixpanel.com", "api.mixpanel.com", "decide.mixpanel.com", "amplitude.com", "api.amplitude.com",
+                  "segment.io", "api.segment.io", "braze.com"
+              )
+
+              private val hostSources = listOf(
+                  "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+                  "https://adaway.org/hosts.txt",
+                  "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
+              )
+
+              suspend fun initialize(context: Context) = withContext(Dispatchers.IO) {
+                  blockedDomains.addAll(builtInSeeds)
+                  val cacheFile = File(context.filesDir, "hosts_v3_cache.txt")
+                  if (cacheFile.exists()) {
+                      cacheFile.forEachLine { line ->
+                          val clean = line.trim()
+                          if (clean.isNotEmpty()) blockedDomains.add(clean)
+                      }
+                  }
+                  reloadCustomRules(context)
+              }
+
+              suspend fun reloadCustomRules(context: Context) = withContext(Dispatchers.IO) {
+                  val rules = AppDatabase.getInstance(context).dao().getAllRulesSync()
+                  whitelistedDomains.clear()
+                  rules.forEach { rule ->
+                      val d = rule.domain.lowercase().trim()
+                      if (rule.isBlocked) {
+                          blockedDomains.add(d)
+                      } else {
+                          whitelistedDomains.add(d)
+                      }
+                  }
+              }
+
+              fun evaluateDomain(context: Context, domain: String): Pair<Boolean, String> {
+                  val clean = domain.lowercase().trimEnd('.')
+                  if (whitelistedDomains.contains(clean) || safeAllowlist.contains(clean)) {
+                      return Pair(false, "ALLOWED")
+                  }
+                  if (blockedDomains.contains(clean)) {
+                      return Pair(true, "BLOCKLIST")
+                  }
+
+                  var parts = clean.split(".")
+                  while (parts.size >= 2) {
+                      val candidate = parts.joinToString(".")
+                      if (whitelistedDomains.contains(candidate) || safeAllowlist.contains(candidate)) {
+                          return Pair(false, "ALLOWED")
+                      }
+                      if (blockedDomains.contains(candidate)) {
+                          return Pair(true, "BLOCKLIST")
+                      }
+                      parts = parts.drop(1)
+                  }
+
+                  if (heuristicAdRegex.containsMatchIn(clean)) {
+                      blockedDomains.add(clean)
+                      CoroutineScope(Dispatchers.IO).launch {
+                          AppDatabase.getInstance(context).dao().insertRule(
+                              CustomRule(domain = clean, isBlocked = true, source = "AUTO-DETECTED")
+                          )
+                      }
+                      return Pair(true, "HEURISTIC-AI")
+                  }
+
+                  return Pair(false, "ALLOWED")
+              }
+
+              fun getRuleCount(): Int = blockedDomains.size
+
+              suspend fun syncAllRemoteHosts(context: Context): Int = withContext(Dispatchers.IO) {
+                  val cacheFile = File(context.filesDir, "hosts_v3_cache.txt")
+                  val newlyFetched = HashSet<String>()
+
+                  for (sourceUrl in hostSources) {
+                      try {
+                          val url = URL(sourceUrl)
+                          val conn = url.openConnection() as HttpURLConnection
+                          conn.connectTimeout = 12000
+                          conn.readTimeout = 20000
+                          conn.setRequestProperty("User-Agent", "AdShield-Android/2.1")
+
+                          BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
+                              reader.forEachLine { line ->
+                                  val trimmed = line.trim()
+                                  if (trimmed.startsWith("0.0.0.0 ") || trimmed.startsWith("127.0.0.1 ")) {
+                                      val parts = trimmed.split(Regex("\\s+"))
+                                      if (parts.size >= 2) {
+                                          val domain = parts[1].lowercase().trim()
+                                          if (domain != "0.0.0.0" && domain != "127.0.0.1" && domain != "localhost" && domain.contains(".")) {
+                                              newlyFetched.add(domain)
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      } catch (_: Exception) {}
+                  }
+
+                  if (newlyFetched.isNotEmpty()) {
+                      blockedDomains.addAll(newlyFetched)
+                      cacheFile.bufferedWriter().use { writer ->
+                          for (d in blockedDomains) {
+                              writer.write(d)
+                              writer.newLine()
+                          }
+                      }
+                      context.getSharedPreferences("adshield_prefs", Context.MODE_PRIVATE)
+                          .edit()
+                          .putLong("last_sync_time", System.currentTimeMillis())
+                          .apply()
+                  }
+                  blockedDomains.size
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/accessibility/YouTubeAdSkipService.kt
+          package com.kishan.adshield.accessibility
+
+          import android.accessibilityservice.AccessibilityService
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+          import com.kishan.adshield.data.AppDatabase
+          import com.kishan.adshield.data.DnsLog
+          import kotlinx.coroutines.CoroutineScope
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.SupervisorJob
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.launch
+
+          class YouTubeAdSkipService : AccessibilityService() {
+
+              companion object {
+                  val isServiceEnabledFlow = MutableStateFlow(false)
+              }
+
+              private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+              private var lastSkipTimestamp = 0L
+
+              private val skipButtonIds = listOf(
+                  "com.google.android.youtube:id/skip_ad_button",
+                  "com.google.android.youtube:id/modern_skip_ad_button",
+                  "com.google.android.youtube:id/ad_progress_text"
+              )
+
+              private val skipTexts = listOf("Skip", "Skip ad", "Skip ads", "Skip Ad", "Skip Ads")
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  isServiceEnabledFlow.value = true
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+                  val rootNode = rootInActiveWindow ?: return
+
+                  for (id in skipButtonIds) {
+                      val nodes = rootNode.findAccessibilityNodeInfosByViewId(id)
+                      for (node in nodes) {
+                          if (clickNodeOrParent(node)) {
+                              logYouTubeSkip("Skipped YouTube Video Ad (ID match)")
+                              return
+                          }
+                      }
+                  }
+
+                  for (text in skipTexts) {
+                      val nodes = rootNode.findAccessibilityNodeInfosByText(text)
+                      for (node in nodes) {
+                          val nodeText = node.text?.toString()?.trim() ?: ""
+                          if (skipTexts.any { it.equals(nodeText, ignoreCase = true) }) {
+                              if (clickNodeOrParent(node)) {
+                                  logYouTubeSkip("Skipped YouTube Video Ad ('$nodeText')")
+                                  return
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun clickNodeOrParent(node: AccessibilityNodeInfo?): Boolean {
+                  var current = node
+                  var depth = 0
+                  while (current != null && depth < 4) {
+                      if (current.isClickable) {
+                          val clicked = current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                          if (clicked) return true
+                      }
+                      current = current.parent
+                      depth++
+                  }
+                  return false
+              }
+
+              private fun logYouTubeSkip(detail: String) {
+                  val now = System.currentTimeMillis()
+                  if (now - lastSkipTimestamp < 2500) return
+                  lastSkipTimestamp = now
+
+                  scope.launch {
+                      AppDatabase.getInstance(applicationContext).dao().insertLog(
+                          DnsLog(
+                              domain = detail,
+                              appName = "YouTube",
+                              isBlocked = true,
+                              reason = "ACCESSIBILITY-SKIP"
+                          )
+                      )
+                  }
+              }
+
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  isServiceEnabledFlow.value = false
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/worker/BlocklistSyncWorker.kt
+          package com.kishan.adshield.worker
+
+          import android.content.Context
+          import androidx.work.*
+          import com.kishan.adshield.data.BlocklistManager
+          import java.util.concurrent.TimeUnit
+
+          class BlocklistSyncWorker(
+              appContext: Context,
+              workerParams: WorkerParameters
+          ) : CoroutineWorker(appContext, workerParams) {
+
+              override suspend fun doWork(): Result {
+                  return try {
+                      BlocklistManager.initialize(applicationContext)
+                      BlocklistManager.syncAllRemoteHosts(applicationContext)
+                      Result.success()
+                  } catch (e: Exception) {
+                      Result.retry()
+                  }
+              }
+
+              companion object {
+                  fun schedule12HourSync(context: Context) {
+                      val constraints = Constraints.Builder()
+                          .setRequiredNetworkType(NetworkType.CONNECTED)
+                          .build()
+
+                      val syncRequest = PeriodicWorkRequestBuilder<BlocklistSyncWorker>(12, TimeUnit.HOURS)
+                          .setConstraints(constraints)
+                          .build()
+
+                      WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                          "AdShield_12Hour_Host_Sync",
+                          ExistingPeriodicWorkPolicy.KEEP,
+                          syncRequest
+                      )
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/vpn/DnsPacketParser.kt
+          package com.kishan.adshield.vpn
+
+          import java.net.InetAddress
+          import java.net.InetSocketAddress
+          import java.nio.ByteBuffer
+
+          object DnsPacketParser {
+
+              data class ParsedDnsPacket(
+                  val domain: String,
+                  val sourceIp: ByteArray,
+                  val destIp: ByteArray,
+                  val sourcePort: Int,
+                  val destPort: Int,
+                  val ipHeaderLength: Int,
+                  val dnsPayloadOffset: Int,
+                  val dnsPayloadLength: Int
+              )
+
+              fun parse(packet: ByteArray, length: Int): ParsedDnsPacket? {
+                  if (length < 28) return null
+                  val version = (packet[0].toInt() ushr 4) and 0x0F
+                  if (version != 4) return null
+
+                  val ihl = (packet[0].toInt() and 0x0F) * 4
+                  if (length < ihl + 8) return null
+
+                  val protocol = packet[9].toInt() and 0xFF
+                  if (protocol != 17) return null
+
+                  val srcIp = packet.copyOfRange(12, 16)
+                  val dstIp = packet.copyOfRange(16, 20)
+
+                  val srcPort = ((packet[ihl].toInt() and 0xFF) shl 8) or (packet[ihl + 1].toInt() and 0xFF)
+                  val dstPort = ((packet[ihl + 2].toInt() and 0xFF) shl 8) or (packet[ihl + 3].toInt() and 0xFF)
+
+                  if (dstPort != 53) return null
+
+                  val dnsOffset = ihl + 8
+                  val dnsLength = length - dnsOffset
+                  if (dnsLength < 12) return null
+
+                  val domain = extractDomainName(packet, dnsOffset, length) ?: return null
+
+                  return ParsedDnsPacket(
+                      domain = domain,
+                      sourceIp = srcIp,
+                      destIp = dstIp,
+                      sourcePort = srcPort,
+                      destPort = dstPort,
+                      ipHeaderLength = ihl,
+                      dnsPayloadOffset = dnsOffset,
+                      dnsPayloadLength = dnsLength
+                  )
+              }
+
+              private fun extractDomainName(packet: ByteArray, dnsOffset: Int, totalLength: Int): String? {
+                  var pos = dnsOffset + 12
+                  if (pos >= totalLength) return null
+
+                  val sb = StringBuilder()
+                  while (pos < totalLength) {
+                      val labelLen = packet[pos].toInt() and 0xFF
+                      if (labelLen == 0) break
+                      if ((labelLen and 0xC0) == 0xC0) break
+                      pos++
+                      if (pos + labelLen > totalLength) return null
+                      if (sb.isNotEmpty()) sb.append('.')
+                      for (i in 0 until labelLen) {
+                          sb.append(packet[pos + i].toInt().toChar())
+                      }
+                      pos += labelLen
+                  }
+                  return if (sb.isNotEmpty()) sb.toString() else null
+              }
+
+              fun buildBlockedDnsResponse(requestPacket: ByteArray, parsed: ParsedDnsPacket): ByteArray {
+                  val dnsReq = requestPacket.copyOfRange(parsed.dnsPayloadOffset, parsed.dnsPayloadOffset + parsed.dnsPayloadLength)
+                  dnsReq[2] = 0x81.toByte()
+                  dnsReq[3] = 0x83.toByte()
+                  return wrapUdpIpResponse(parsed, dnsReq)
+              }
+
+              fun wrapUdpIpResponse(parsed: ParsedDnsPacket, dnsResponsePayload: ByteArray): ByteArray {
+                  val ipHeaderLen = 20
+                  val udpHeaderLen = 8
+                  val totalLen = ipHeaderLen + udpHeaderLen + dnsResponsePayload.size
+                  val buffer = ByteBuffer.allocate(totalLen)
+
+                  buffer.put(0x45.toByte())
+                  buffer.put(0x00.toByte())
+                  buffer.putShort(totalLen.toShort())
+                  buffer.putShort(0.toShort())
+                  buffer.putShort(0x4000.toShort())
+                  buffer.put(64.toByte())
+                  buffer.put(17.toByte())
+                  buffer.putShort(0.toShort())
+                  buffer.put(parsed.destIp)
+                  buffer.put(parsed.sourceIp)
+
+                  val ipChecksum = calculateIpChecksum(buffer.array(), 0, ipHeaderLen)
+                  buffer.putShort(10, ipChecksum)
+
+                  buffer.putShort(parsed.destPort.toShort())
+                  buffer.putShort(parsed.sourcePort.toShort())
+                  buffer.putShort((udpHeaderLen + dnsResponsePayload.size).toShort())
+                  buffer.putShort(0.toShort())
+
+                  buffer.put(dnsResponsePayload)
+
+                  return buffer.array()
+              }
+
+              private fun calculateIpChecksum(buf: ByteArray, offset: Int, length: Int): Short {
+                  var sum = 0
+                  var i = offset
+                  while (i < offset + length) {
+                      val word = ((buf[i].toInt() and 0xFF) shl 8) or (buf[i + 1].toInt() and 0xFF)
+                      sum += word
+                      i += 2
+                  }
+                  while ((sum ushr 16) != 0) {
+                      sum = (sum and 0xFFFF) + (sum ushr 16)
+                  }
+                  return (sum.inv() and 0xFFFF).toShort()
+              }
+
+              fun toInetSocketAddress(ip: ByteArray, port: Int): InetSocketAddress {
+                  return InetSocketAddress(InetAddress.getByAddress(ip), port)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/vpn/AdBlockVpnService.kt
+          package com.kishan.adshield.vpn
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.Context
+          import android.content.Intent
+          import android.net.ConnectivityManager
+          import android.net.VpnService
+          import android.os.Build
+          import android.os.ParcelFileDescriptor
+          import android.system.OsConstants
+          import androidx.core.app.NotificationCompat
+          import com.kishan.adshield.MainActivity
+          import com.kishan.adshield.data.AppDatabase
+          import com.kishan.adshield.data.BlocklistManager
+          import com.kishan.adshield.data.DnsLog
+          import kotlinx.coroutines.*
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import java.io.FileInputStream
+          import java.io.FileOutputStream
+          import java.net.DatagramPacket
+          import java.net.DatagramSocket
+          import java.net.InetAddress
+
+          class AdBlockVpnService : VpnService() {
+
+              companion object {
+                  const val ACTION_START = "com.kishan.adshield.START_VPN"
+                  const val ACTION_STOP = "com.kishan.adshield.STOP_VPN"
+                  val isRunningFlow = MutableStateFlow(false)
+              }
+
+              private var vpnInterface: ParcelFileDescriptor? = null
+              private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == ACTION_STOP) {
+                      stopVpn()
+                      return START_NOT_STICKY
+                  }
+                  startForegroundNotification()
+                  startVpn()
+                  return START_STICKY
+              }
+
+              private fun startForegroundNotification() {
+                  val channelId = "adshield_vpn_channel"
+                  val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val channel = NotificationChannel(
+                          channelId,
+                          "AdShield AI Firewall",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      manager.createNotificationChannel(channel)
+                  }
+
+                  val pendingIntent = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java),
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+
+                  val notification = NotificationCompat.Builder(this, channelId)
+                      .setContentTitle("AdShield AI Firewall Active")
+                      .setContentText("Blocking ads & trackers in background")
+                      .setSmallIcon(android.R.drawable.ic_secure)
+                      .setContentIntent(pendingIntent)
+                      .setOngoing(true)
+                      .build()
+
+                  startForeground(1001, notification)
+              }
+
+              private fun startVpn() {
+                  if (isRunningFlow.value) return
+                  isRunningFlow.value = true
+
+                  serviceScope.launch {
+                      BlocklistManager.initialize(applicationContext)
+
+                      val builder = Builder()
+                          .setSession("AdShield AI Guard")
+                          .setMtu(1500)
+                          .addAddress("10.111.222.1", 24)
+                          .addDnsServer("10.111.222.2")
+                          .addRoute("10.111.222.2", 32)
+
+                      vpnInterface = builder.establish()
+                      runPacketLoop()
+                  }
+              }
+
+              private suspend fun runPacketLoop() = withContext(Dispatchers.IO) {
+                  val fd = vpnInterface?.fileDescriptor ?: return@withContext
+                  val inputStream = FileInputStream(fd)
+                  val outputStream = FileOutputStream(fd)
+                  val buffer = ByteArray(32767)
+                  val dao = AppDatabase.getInstance(applicationContext).dao()
+
+                  while (isRunningFlow.value && vpnInterface != null) {
+                      val length = try {
+                          inputStream.read(buffer)
+                      } catch (e: Exception) {
+                          break
+                      }
+
+                      if (length > 0) {
+                          val packetCopy = buffer.copyOfRange(0, length)
+                          val parsed = DnsPacketParser.parse(packetCopy, length) ?: continue
+
+                          val appLabel = resolveOriginatingApp(parsed)
+                          val (blocked, reason) = BlocklistManager.evaluateDomain(applicationContext, parsed.domain)
+
+                          serviceScope.launch {
+                              dao.insertLog(
+                                  DnsLog(
+                                      domain = parsed.domain,
+                                      appName = appLabel,
+                                      isBlocked = blocked,
+                                      reason = reason
+                                  )
+                              )
+                          }
+
+                          if (blocked) {
+                              val nxResponse = DnsPacketParser.buildBlockedDnsResponse(packetCopy, parsed)
+                              synchronized(outputStream) {
+                                  outputStream.write(nxResponse)
+                              }
+                          } else {
+                              serviceScope.launch {
+                                  forwardDnsQuery(packetCopy, parsed, outputStream)
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun resolveOriginatingApp(parsed: DnsPacketParser.ParsedDnsPacket): String {
+                  return try {
+                      val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                      val local = DnsPacketParser.toInetSocketAddress(parsed.sourceIp, parsed.sourcePort)
+                      val remote = DnsPacketParser.toInetSocketAddress(parsed.destIp, parsed.destPort)
+                      val uid = cm.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
+                      if (uid > 0) {
+                          val pkgs = packageManager.getPackagesForUid(uid)
+                          val pkg = pkgs?.firstOrNull() ?: return "UID:$uid"
+                          val appInfo = packageManager.getApplicationInfo(pkg, 0)
+                          packageManager.getApplicationLabel(appInfo).toString()
+                      } else {
+                          "Android System"
+                      }
+                  } catch (e: Exception) {
+                      "App / Browser"
+                  }
+              }
+
+              private fun forwardDnsQuery(
+                  rawPacket: ByteArray,
+                  parsed: DnsPacketParser.ParsedDnsPacket,
+                  outputStream: FileOutputStream
+              ) {
+                  var socket: DatagramSocket? = null
+                  try {
+                      socket = DatagramSocket()
+                      protect(socket)
+                      socket.soTimeout = 4000
+
+                      val dnsPayload = rawPacket.copyOfRange(
+                          parsed.dnsPayloadOffset,
+                          parsed.dnsPayloadOffset + parsed.dnsPayloadLength
+                      )
+                      val upstreamDns = InetAddress.getByName("94.140.14.14")
+                      val outPacket = DatagramPacket(dnsPayload, dnsPayload.size, upstreamDns, 53)
+                      socket.send(outPacket)
+
+                      val respBuf = ByteArray(4096)
+                      val inPacket = DatagramPacket(respBuf, respBuf.size)
+                      socket.receive(inPacket)
+
+                      val dnsResp = respBuf.copyOfRange(0, inPacket.length)
+                      val wrappedIpPacket = DnsPacketParser.wrapUdpIpResponse(parsed, dnsResp)
+                      synchronized(outputStream) {
+                          outputStream.write(wrappedIpPacket)
+                      }
+                  } catch (_: Exception) {
+                  } finally {
+                      socket?.close()
+                  }
+              }
+
+              private fun stopVpn() {
+                  isRunningFlow.value = false
+                  try {
+                      vpnInterface?.close()
+                  } catch (_: Exception) {}
+                  vpnInterface = null
+                  stopForeground(STOP_FOREGROUND_REMOVE)
+                  stopSelf()
+              }
+
+              override fun onDestroy() {
+                  stopVpn()
+                  serviceScope.cancel()
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/kishan/adshield/MainActivity.kt
+          @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+          package com.kishan.adshield
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.net.VpnService
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.isSystemInDarkTheme
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextOverflow
+          import androidx.compose.ui.unit.dp
+          import com.kishan.adshield.accessibility.YouTubeAdSkipService
+          import com.kishan.adshield.data.AppDatabase
+          import com.kishan.adshield.data.BlocklistManager
+          import com.kishan.adshield.data.CustomRule
+          import com.kishan.adshield.data.DnsLog
+          import com.kishan.adshield.vpn.AdBlockVpnService
+          import com.kishan.adshield.worker.BlocklistSyncWorker
+          import kotlinx.coroutines.launch
+          import java.text.SimpleDateFormat
+          import java.util.*
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  BlocklistSyncWorker.schedule12HourSync(applicationContext)
+                  setContent {
+                      val darkTheme = isSystemInDarkTheme()
+                      val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                          val context = LocalContext.current
+                          if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                      } else {
+                          if (darkTheme) darkColorScheme() else lightColorScheme()
+                      }
+
+                      MaterialTheme(colorScheme = colorScheme) {
+                          Surface(
+                              modifier = Modifier.fillMaxSize(),
+                              color = MaterialTheme.colorScheme.background
+                          ) {
+                              AdShieldApp()
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun AdShieldApp() {
+              val context = LocalContext.current
+              val scope = rememberCoroutineScope()
+              val dao = remember { AppDatabase.getInstance(context).dao() }
+
+              val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsState()
+              val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsState()
+              val logs by dao.getRecentLogs().collectAsState(initial = emptyList())
+              val blockedCount by dao.getBlockedCount().collectAsState(initial = 0)
+              val allowedCount by dao.getAllowedCount().collectAsState(initial = 0)
+              val autoDetectedCount by dao.getAutoDetectedCount().collectAsState(initial = 0)
+              val customRules by dao.getAllRules().collectAsState(initial = emptyList())
+
+              var selectedTab by remember { mutableIntStateOf(0) }
+              var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
+              var isSyncing by remember { mutableStateOf(false) }
+
+              LaunchedEffect(Unit) {
+                  BlocklistManager.initialize(context)
+                  ruleCount = BlocklistManager.getRuleCount()
+              }
+
+              val vpnPermissionLauncher = rememberLauncherForActivityResult(
+                  contract = ActivityResultContracts.StartActivityForResult()
+              ) { result ->
+                  if (result.resultCode == Activity.RESULT_OK) {
+                      val intent = Intent(context, AdBlockVpnService::class.java).apply {
+                          action = AdBlockVpnService.ACTION_START
+                      }
+                      context.startForegroundService(intent)
+                  }
+              }
+
+              val toggleVpn: () -> Unit = {
+                  if (isVpnRunning) {
+                      val intent = Intent(context, AdBlockVpnService::class.java).apply {
+                          action = AdBlockVpnService.ACTION_STOP
+                      }
+                      context.startService(intent)
+                  } else {
+                      val prepareIntent = VpnService.prepare(context)
+                      if (prepareIntent != null) {
+                          vpnPermissionLauncher.launch(prepareIntent)
+                      } else {
+                          val intent = Intent(context, AdBlockVpnService::class.java).apply {
+                              action = AdBlockVpnService.ACTION_START
+                          }
+                          context.startForegroundService(intent)
+                      }
+                  }
+              }
+
+              Scaffold(
+                  topBar = {
+                      CenterAlignedTopAppBar(
+                          title = {
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Icon(
+                                      Icons.Default.Security,
+                                      contentDescription = null,
+                                      tint = MaterialTheme.colorScheme.primary
+                                  )
+                                  Spacer(Modifier.width(8.dp))
+                                  Text("AdShield AI v2.1", fontWeight = FontWeight.Bold)
+                              }
+                          },
+                          actions = {
+                              if (selectedTab == 1) {
+                                  IconButton(onClick = { scope.launch { dao.clearLogs() } }) {
+                                      Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Logs")
+                                  }
+                              }
+                          }
+                      )
+                  },
+                  bottomBar = {
+                      NavigationBar {
+                          NavigationBarItem(
+                              selected = selectedTab == 0,
+                              onClick = { selectedTab = 0 },
+                              icon = { Icon(Icons.Default.Shield, contentDescription = null) },
+                              label = { Text("AI Shield") }
+                          )
+                          NavigationBarItem(
+                              selected = selectedTab == 1,
+                              onClick = { selectedTab = 1 },
+                              icon = { Icon(Icons.Default.ListAlt, contentDescription = null) },
+                              label = { Text("Live Logs") }
+                          )
+                          NavigationBarItem(
+                              selected = selectedTab == 2,
+                              onClick = { selectedTab = 2 },
+                              icon = { Icon(Icons.Default.Storage, contentDescription = null) },
+                              label = { Text("Hosts & AI") }
+                          )
+                      }
+                  }
+              ) { padding ->
+                  Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                      when (selectedTab) {
+                          0 -> DashboardTab(
+                              isVpnRunning = isVpnRunning,
+                              isYtSkipEnabled = isYtSkipEnabled,
+                              blockedCount = blockedCount,
+                              allowedCount = allowedCount,
+                              autoDetectedCount = autoDetectedCount,
+                              ruleCount = ruleCount,
+                              onToggleVpn = toggleVpn,
+                              onOpenAccessibility = {
+                                  context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                              }
+                          )
+                          1 -> LogsTab(
+                              logs = logs,
+                              onQuickToggleRule = { domain, currentlyBlocked ->
+                                  scope.launch {
+                                      dao.insertRule(CustomRule(domain, !currentlyBlocked, "USER"))
+                                      BlocklistManager.reloadCustomRules(context)
+                                  }
+                              }
+                          )
+                          2 -> RulesTab(
+                              customRules = customRules,
+                              isSyncing = isSyncing,
+                              ruleCount = ruleCount,
+                              onAddRule = { domain, isBlocked ->
+                                  scope.launch {
+                                      dao.insertRule(CustomRule(domain.lowercase().trim(), isBlocked, "USER"))
+                                      BlocklistManager.reloadCustomRules(context)
+                                      ruleCount = BlocklistManager.getRuleCount()
+                                  }
+                              },
+                              onDeleteRule = { rule ->
+                                  scope.launch {
+                                      dao.deleteRule(rule)
+                                      BlocklistManager.reloadCustomRules(context)
+                                  }
+                              },
+                              onSyncHosts = {
+                                  scope.launch {
+                                      isSyncing = true
+                                      try {
+                                          BlocklistManager.syncAllRemoteHosts(context)
+                                          ruleCount = BlocklistManager.getRuleCount()
+                                      } catch (_: Exception) {}
+                                      isSyncing = false
+                                  }
+                              }
+                          )
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun DashboardTab(
+              isVpnRunning: Boolean,
+              isYtSkipEnabled: Boolean,
+              blockedCount: Int,
+              allowedCount: Int,
+              autoDetectedCount: Int,
+              ruleCount: Int,
+              onToggleVpn: () -> Unit,
+              onOpenAccessibility: () -> Unit
+          ) {
+              Column(
+                  modifier = Modifier.fillMaxSize().padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(16.dp)
+              ) {
+                  ElevatedCard(
+                      modifier = Modifier.fillMaxWidth(),
+                      colors = CardDefaults.elevatedCardColors(
+                          containerColor = if (isVpnRunning)
+                              MaterialTheme.colorScheme.primaryContainer
+                        else
+                              MaterialTheme.colorScheme.surfaceVariant
+                      )
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth().padding(24.dp),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Column(modifier = Modifier.weight(1f)) {
+                              Text(
+                                  text = if (isVpnRunning) "AI Firewall Active" else "Protection Paused",
+                                  style = MaterialTheme.typography.titleLarge,
+                                  fontWeight = FontWeight.Bold
+                              )
+                              Spacer(Modifier.height(4.dp))
+                              Text(
+                                  text = if (isVpnRunning)
+                                      "Active Rules: $ruleCount domains • Background Service Running"
+                                  else
+                                      "Tap switch to enable background DNS + Heuristic AI firewall",
+                                  style = MaterialTheme.typography.bodyMedium
+                              )
+                          }
+                          Switch(
+                              checked = isVpnRunning,
+                              onCheckedChange = { onToggleVpn() }
+                          )
+                      }
+                  }
+
+                  Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(10.dp)
+                  ) {
+                      OutlinedCard(modifier = Modifier.weight(1f)) {
+                          Column(modifier = Modifier.padding(14.dp)) {
+                              Text("Ads Blocked", style = MaterialTheme.typography.labelMedium)
+                              Text(
+                                  "$blockedCount",
+                                  style = MaterialTheme.typography.headlineSmall,
+                                  color = MaterialTheme.colorScheme.error,
+                                  fontWeight = FontWeight.Bold
+                              )
+                          }
+                      }
+                      OutlinedCard(modifier = Modifier.weight(1f)) {
+                          Column(modifier = Modifier.padding(14.dp)) {
+                              Text("AI Discovered", style = MaterialTheme.typography.labelMedium)
+                              Text(
+                                  "$autoDetectedCount",
+                                  style = MaterialTheme.typography.headlineSmall,
+                                  color = MaterialTheme.colorScheme.tertiary,
+                                  fontWeight = FontWeight.Bold
+                              )
+                          }
+                      }
+                      OutlinedCard(modifier = Modifier.weight(1f)) {
+                          Column(modifier = Modifier.padding(14.dp)) {
+                              Text("Allowed", style = MaterialTheme.typography.labelMedium)
+                              Text(
+                                  "$allowedCount",
+                                  style = MaterialTheme.typography.headlineSmall,
+                                  color = MaterialTheme.colorScheme.primary,
+                                  fontWeight = FontWeight.Bold
+                              )
+                          }
+                      }
+                  }
+
+                  // YouTube Auto-Skipper Accessibility Card
+                  ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                      Column(modifier = Modifier.padding(20.dp)) {
+                          Row(
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                  Spacer(Modifier.width(8.dp))
+                                  Text("YouTube Ad Auto-Skipper", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                              }
+                              Badge(
+                                  containerColor = if (isYtSkipEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.errorContainer
+                              ) {
+                                  Text(
+                                      if (isYtSkipEnabled) "ACTIVE" else "INACTIVE",
+                                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                  )
+                              }
+                          }
+                          Spacer(Modifier.height(8.dp))
+                          Text(
+                              "Automatically detects and clicks 'Skip Ad' buttons in the official YouTube app within milliseconds.",
+                              style = MaterialTheme.typography.bodySmall,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant
+                          )
+                          Spacer(Modifier.height(12.dp))
+                          FilledTonalButton(
+                              onClick = onOpenAccessibility,
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Icon(Icons.Default.SettingsAccessibility, contentDescription = null)
+                              Spacer(Modifier.width(8.dp))
+                              Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable YouTube Auto-Skipper")
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun LogsTab(
+              logs: List<DnsLog>,
+              onQuickToggleRule: (String, Boolean) -> Unit
+          ) {
+              var searchQuery by remember { mutableStateOf("") }
+              var filterBlockedOnly by remember { mutableStateOf(false) }
+              val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+
+              val filteredLogs = logs.filter {
+                  (!filterBlockedOnly || it.isBlocked) &&
+                      (searchQuery.isBlank() ||
+                          it.domain.contains(searchQuery, ignoreCase = true) ||
+                          it.appName.contains(searchQuery, ignoreCase = true))
+              }
+
+              Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                  Row(
+                      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                  ) {
+                      OutlinedTextField(
+                          value = searchQuery,
+                          onValueChange = { searchQuery = it },
+                          placeholder = { Text("Search domain or app...") },
+                          leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                          singleLine = true,
+                          modifier = Modifier.weight(1f)
+                      )
+                      FilterChip(
+                          selected = filterBlockedOnly,
+                          onClick = { filterBlockedOnly = !filterBlockedOnly },
+                          label = { Text("Blocked") }
+                      )
+                  }
+
+                  if (filteredLogs.isEmpty()) {
+                      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                          Text("No network queries logged yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+                  } else {
+                      LazyColumn(
+                          verticalArrangement = Arrangement.spacedBy(8.dp),
+                          contentPadding = PaddingValues(bottom = 16.dp)
+                      ) {
+                          items(filteredLogs, key = { it.id }) { log ->
+                              Card(
+                                  colors = CardDefaults.cardColors(
+                                      containerColor = if (log.isBlocked)
+                                          MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                                      else
+                                          MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                  ),
+                                  modifier = Modifier.fillMaxWidth()
+                              ) {
+                                  Row(
+                                      modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.SpaceBetween
+                                  ) {
+                                      Column(modifier = Modifier.weight(1f)) {
+                                          Text(
+                                              text = log.domain,
+                                              style = MaterialTheme.typography.bodyMedium,
+                                              fontWeight = FontWeight.SemiBold,
+                                              maxLines = 1,
+                                              overflow = TextOverflow.Ellipsis
+                                          )
+                                          Spacer(Modifier.height(2.dp))
+                                          Text(
+                                              text = "${log.appName} • ${log.reason} • ${timeFormatter.format(Date(log.timestamp))}",
+                                              style = MaterialTheme.typography.labelSmall,
+                                              color = MaterialTheme.colorScheme.onSurfaceVariant
+                                          )
+                                      }
+                                      AssistChip(
+                                          onClick = { onQuickToggleRule(log.domain, log.isBlocked) },
+                                          label = { Text(if (log.isBlocked) "BLOCKED" else "ALLOWED") }
+                                      )
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun RulesTab(
+              customRules: List<CustomRule>,
+              isSyncing: Boolean,
+              ruleCount: Int,
+              onAddRule: (String, Boolean) -> Unit,
+              onDeleteRule: (CustomRule) -> Unit,
+              onSyncHosts: () -> Unit
+          ) {
+              var domainInput by remember { mutableStateOf("") }
+
+              Column(
+                  modifier = Modifier.fillMaxSize().padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(14.dp)
+              ) {
+                  ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                      Column(modifier = Modifier.padding(16.dp)) {
+                          Text(
+                              "Global Multi-Host Database (12h Auto-Sync)",
+                              style = MaterialTheme.typography.titleMedium,
+                              fontWeight = FontWeight.Bold
+                          )
+                          Text(
+                              "$ruleCount active ad, tracker & malware domains loaded (StevenBlack + AdAway + Yoyo + AI Heuristics).",
+                              style = MaterialTheme.typography.bodySmall
+                          )
+                          Spacer(Modifier.height(12.dp))
+                          Button(
+                              onClick = onSyncHosts,
+                              enabled = !isSyncing,
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              if (isSyncing) {
+                                  CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                  Spacer(Modifier.width(8.dp))
+                                  Text("Syncing 3 Global Host Lists...")
+                              } else {
+                                  Icon(Icons.Default.Sync, contentDescription = null)
+                                  Spacer(Modifier.width(8.dp))
+                                  Text("Sync All Host Lists Now")
+                              }
+                          }
+                      }
+                  }
+
+                  OutlinedTextField(
+                      value = domainInput,
+                      onValueChange = { domainInput = it },
+                      label = { Text("Add Custom Domain (e.g. ads.example.com)") },
+                      singleLine = true,
+                      modifier = Modifier.fillMaxWidth()
+                  )
+
+                  Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                      Button(
+                          onClick = {
+                              if (domainInput.isNotBlank()) {
+                                  onAddRule(domainInput, true)
+                                  domainInput = ""
+                              }
+                          },
+                          modifier = Modifier.weight(1f),
+                          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                      ) {
+                          Text("Block Domain")
+                      }
+                      OutlinedButton(
+                          onClick = {
+                              if (domainInput.isNotBlank()) {
+                                  onAddRule(domainInput, false)
+                                  domainInput = ""
+                              }
+                          },
+                          modifier = Modifier.weight(1f)
+                      ) {
+                          Text("Whitelist")
+                      }
+                  }
+
+                  Text("Auto-Detected & Custom Rules (${customRules.size})", style = MaterialTheme.typography.titleSmall)
+
+                  LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                      items(customRules, key = { it.domain }) { rule ->
+                          OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                              Row(
+                                  modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth(),
+                                  verticalAlignment = Alignment.CenterVertically,
+                                  horizontalArrangement = Arrangement.SpaceBetween
+                              ) {
+                                  Column(modifier = Modifier.weight(1f)) {
+                                      Text(rule.domain, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                      Text(
+                                          text = "${rule.source} • " + if (rule.isBlocked) "Blocked" else "Whitelisted",
+                                          style = MaterialTheme.typography.labelSmall,
+                                          color = if (rule.isBlocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                      )
+                                  }
+                                  IconButton(onClick = { onDeleteRule(rule) }) {
+                                      Icon(Icons.Default.Delete, contentDescription = "Remove")
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Signed Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: AdShield-Private-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AdShield-v2.1-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
