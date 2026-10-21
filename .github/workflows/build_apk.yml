@@ -23,8 +23,43 @@ jobs:
         with:
           gradle-version: '8.6'
 
+      - name: Auto-Fix Project Structure & Kotlin Compiler Issues
+        run: |
+          # 1. If a .zip file was uploaded directly to the repo, extract it
+          for z in *.zip; do
+            if [ -f "$z" ]; then
+              unzip -o -q "$z"
+            fi
+          done
+
+          # 2. Locate settings.gradle.kts (even if nested inside AdShieldPrivate/) and move to root
+          SETTINGS_FILE=$(find . -maxdepth 3 -name "settings.gradle.kts" | head -n 1)
+          if [ -n "$SETTINGS_FILE" ]; then
+            PROJECT_ROOT=$(dirname "$SETTINGS_FILE")
+            if [ "$PROJECT_ROOT" != "." ]; then
+              cp -r "$PROJECT_ROOT"/* .
+              rm -rf "$PROJECT_ROOT"
+            fi
+          fi
+
+          # 3. Replace reserved keyword 'private' with 'kishan' across all files
+          find . -type f \( -name "*.kt" -o -name "*.kts" -o -name "*.xml" -o -name "*.pro" \) -exec sed -i 's/com\.private\.adshield/com.kishan.adshield/g' {} +
+
+          # 4. Move package folder from com/private to com/kishan
+          if [ -d "app/src/main/java/com/private" ]; then
+            mkdir -p app/src/main/java/com/kishan
+            cp -r app/src/main/java/com/private/* app/src/main/java/com/kishan/
+            rm -rf app/src/main/java/com/private
+          fi
+
+          # 5. Fix Kotlin compiler errors in MainActivity.kt (toggleVpn return type & file-level ExperimentalMaterial3Api)
+          MAIN_KT="app/src/main/java/com/kishan/adshield/MainActivity.kt"
+          sed -i 's/val toggleVpn = {/val toggleVpn: () -> Unit = {/g' "$MAIN_KT"
+          sed -i 's/@OptIn(ExperimentalMaterial3Api::class)//g' "$MAIN_KT"
+          sed -i '1i @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)' "$MAIN_KT"
+
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
