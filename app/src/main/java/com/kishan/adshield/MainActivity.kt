@@ -843,6 +843,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
     var isDohEnabled by remember { mutableStateOf(AdShieldPreferences.isDohEnabled(context)) }
     var isHeuristicEnabled by remember { mutableStateOf(AdShieldPreferences.isHeuristicAiEnabled(context)) }
     var isYtMuteEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAutoMuteEnabled(context)) }
+    var isYtAdCenterBlockEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAdCenterBlockEnabled(context)) }
     var customDnsIp by remember { mutableStateOf(AdShieldPreferences.getCustomDns(context)) }
     val bypassedAppsCount = remember { AdShieldPreferences.getBypassedApps(context).size }
     var cacheCount by remember { mutableIntStateOf(DnsCache.size()) }
@@ -1000,6 +1001,33 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             AdShieldPreferences.setYtAutoMuteEnabled(context, it)
                         },
                         colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF7C4DFF))
+                    )
+                }
+            }
+        }
+
+        // YouTube My Ad Center Auto-Blocker
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("YouTube 'My Ad Center' Auto-Blocker", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                            Spacer(Modifier.width(6.dp))
+                            Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19)) {
+                                Text("NEW", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text("Automatically clicks 'Block' -> 'Continue' -> 'Close' when My Ad Center is open to dismiss unskippable ads.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                    }
+                    Switch(
+                        checked = isYtAdCenterBlockEnabled,
+                        onCheckedChange = {
+                            isYtAdCenterBlockEnabled = it
+                            AdShieldPreferences.setYtAdCenterBlockEnabled(context, it)
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
                     )
                 }
             }

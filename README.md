@@ -33,6 +33,7 @@ AdShield Private is a 100% private, zero-telemetry, system-wide Android ad, trac
 5. **🌐 Custom Blocklist URL Subscriptions**: Subscribe to any custom plain-text or hosts URL (OISD, 1Hosts, Hagezi, regional filters) with individual enable/disable switches and automated 12-hour sync.
 6. **📊 Visual Privacy & Tracking Analytics**: Real-time progress bars showing your **Top 5 Blocked Ad Networks** and **Most Intrusive Apps** attempting to track your device.
 7. **🎧 Expanded Streaming Ad-Skipper & Auto-Muter**: Hands-free auto-skip and instant volume muting during ads across **YouTube, YouTube Music, Spotify, Twitch, and SoundCloud**.
+8. **🎯 YouTube 'My Ad Center' Auto-Blocker & Dismisser**: Automatically clicks **'Block'** -> **'Continue'** on the 'Stop seeing this ad?' confirmation modal -> auto-dismisses the My Ad Center bottom sheet. Instantly terminates unskippable YouTube ads in <400ms!
 
 ---
 

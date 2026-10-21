@@ -13,6 +13,7 @@ object AdShieldPreferences {
     private const val KEY_LAST_SYNC_TIME = "key_last_sync_time"
     private const val KEY_BYPASSED_APPS = "key_bypassed_apps"
     private const val KEY_DOH_ENABLED = "key_doh_enabled"
+    private const val KEY_YT_AD_CENTER_BLOCK = "key_yt_ad_center_block"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -64,6 +65,14 @@ object AdShieldPreferences {
 
     fun setYtAutoMuteEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_YT_AUTO_MUTE, enabled).apply()
+    }
+
+    fun isYtAdCenterBlockEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_YT_AD_CENTER_BLOCK, true)
+    }
+
+    fun setYtAdCenterBlockEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_YT_AD_CENTER_BLOCK, enabled).apply()
     }
 
     fun getLastSyncTime(context: Context): Long {
