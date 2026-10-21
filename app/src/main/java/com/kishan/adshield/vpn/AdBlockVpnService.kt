@@ -12,9 +12,11 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import com.kishan.adshield.MainActivity
+import com.kishan.adshield.R
 import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.BlocklistManager
 import com.kishan.adshield.data.DnsLog
+import com.kishan.adshield.util.AdShieldPreferences
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.FileInputStream
@@ -22,6 +24,7 @@ import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicInteger
 
 class AdBlockVpnService : VpnService() {
 
@@ -29,10 +32,13 @@ class AdBlockVpnService : VpnService() {
         const val ACTION_START = "com.kishan.adshield.START_VPN"
         const val ACTION_STOP = "com.kishan.adshield.STOP_VPN"
         val isRunningFlow = MutableStateFlow(false)
+        val blockedCounter = AtomicInteger(0)
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val CHANNEL_ID = "adshield_vpn_protection_channel"
+    private val NOTIFICATION_ID = 2026
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -45,49 +51,110 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun startForegroundNotification() {
-        val channelId = "adshield_vpn_channel"
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                channelId,
-                "AdShield VPN Protection",
+                CHANNEL_ID,
+                getString(R.string.vpn_channel_name),
                 NotificationManager.IMPORTANCE_LOW
-            )
+            ).apply {
+                description = "Shows active ad-blocker status and blocked count"
+                setShowBadge(false)
+            }
             manager.createNotificationChannel(channel)
         }
 
-        val pendingIntent = PendingIntent.getActivity(
+        val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("AdShield Protection Active")
-            .setContentText("Filtering DNS requests locally for ads & trackers")
-            .setSmallIcon(android.R.drawable.ic_secure)
-            .setContentIntent(pendingIntent)
+        val stopIntent = PendingIntent.getService(
+            this, 1,
+            Intent(this, AdBlockVpnService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("AdShield AI Firewall Active")
+            .setContentText("Intercepting ads & trackers in background")
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentIntent(openIntent)
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Pause Shield", stopIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-        startForeground(1001, notification)
+        startForeground(NOTIFICATION_ID, notification)
+    }
+
+    private fun updateNotificationBlockedCount() {
+        val count = blockedCounter.get()
+        if (count % 5 != 0) return // Throttled notification updates to save battery
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val openIntent = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stopIntent = PendingIntent.getService(
+            this, 1,
+            Intent(this, AdBlockVpnService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("AdShield AI Firewall Active")
+            .setContentText("$count ads & trackers blocked")
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentIntent(openIntent)
+            .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Pause Shield", stopIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
+        manager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun startVpn() {
         if (isRunningFlow.value) return
         isRunningFlow.value = true
+        AdShieldPreferences.setVpnEnabled(applicationContext, true)
 
         serviceScope.launch {
             BlocklistManager.initialize(applicationContext)
 
             val builder = Builder()
-                .setSession("AdShield Local Guard")
+                .setSession("AdShield AI Firewall")
                 .setMtu(1500)
+                // Intercept IPv4 DNS port 53
                 .addAddress("10.111.222.1", 24)
                 .addDnsServer("10.111.222.2")
                 .addRoute("10.111.222.2", 32)
+                // Intercept IPv6 DNS to prevent IPv6 DNS leak!
+                .addAddress("fd00:1::1", 128)
+                .addDnsServer("fd00:1::2")
+                .addRoute("fd00:1::2", 128)
 
-            vpnInterface = builder.establish()
-            runPacketLoop()
+            // Prevent VPN routing loops
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: Exception) {}
+
+            // Apply user bypassed applications
+            val bypassed = AdShieldPreferences.getBypassedApps(applicationContext)
+            for (pkg in bypassed) {
+                try {
+                    builder.addDisallowedApplication(pkg)
+                } catch (_: Exception) {}
+            }
+
+            try {
+                vpnInterface = builder.establish()
+                runPacketLoop()
+            } catch (e: Exception) {
+                stopVpn()
+            }
         }
     }
 
@@ -110,24 +177,30 @@ class AdBlockVpnService : VpnService() {
                 val parsed = DnsPacketParser.parse(packetCopy, length) ?: continue
 
                 val (appName, pkgName) = resolveOriginatingApp(parsed)
-                val blocked = BlocklistManager.isBlocked(parsed.domain)
+                val (isBlocked, reason) = BlocklistManager.evaluateDomain(applicationContext, parsed.domain)
 
                 serviceScope.launch {
-                    dao.insertLog(
-                        DnsLog(
-                            domain = parsed.domain,
-                            appName = appName,
-                            packageName = pkgName,
-                            isBlocked = blocked,
-                            type = "DNS"
+                    try {
+                        dao.insertLog(
+                            DnsLog(
+                                domain = parsed.domain,
+                                appName = appName,
+                                packageName = pkgName,
+                                isBlocked = isBlocked,
+                                reason = reason
+                            )
                         )
-                    )
+                    } catch (_: Exception) {}
                 }
 
-                if (blocked) {
+                if (isBlocked) {
+                    blockedCounter.incrementAndGet()
+                    updateNotificationBlockedCount()
                     val nxResponse = DnsPacketParser.buildBlockedDnsResponse(packetCopy, parsed)
                     synchronized(outputStream) {
-                        outputStream.write(nxResponse)
+                        try {
+                            outputStream.write(nxResponse)
+                        } catch (_: Exception) {}
                     }
                 } else {
                     serviceScope.launch {
@@ -153,8 +226,8 @@ class AdBlockVpnService : VpnService() {
             } else {
                 Pair("Android System", "android")
             }
-        } catch (e: Exception) {
-            Pair("System / Browser", "system")
+        } catch (_: Exception) {
+            Pair("App / Browser", "unknown")
         }
     }
 
@@ -173,7 +246,8 @@ class AdBlockVpnService : VpnService() {
                 parsed.dnsPayloadOffset,
                 parsed.dnsPayloadOffset + parsed.dnsPayloadLength
             )
-            val upstreamDns = InetAddress.getByName("1.1.1.1")
+            val upstreamIp = AdShieldPreferences.getUpstreamDnsIp(applicationContext)
+            val upstreamDns = InetAddress.getByName(upstreamIp)
             val outPacket = DatagramPacket(dnsPayload, dnsPayload.size, upstreamDns, 53)
             socket.send(outPacket)
 
@@ -194,6 +268,7 @@ class AdBlockVpnService : VpnService() {
 
     private fun stopVpn() {
         isRunningFlow.value = false
+        AdShieldPreferences.setVpnEnabled(applicationContext, false)
         try {
             vpnInterface?.close()
         } catch (_: Exception) {}

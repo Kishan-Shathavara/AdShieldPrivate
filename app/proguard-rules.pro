@@ -1,1 +1,6 @@
 -keep class com.kishan.adshield.data.** { *; }
+-keep class com.kishan.adshield.worker.** { *; }
+-keep class com.kishan.adshield.receiver.** { *; }
+-keep class com.kishan.adshield.vpn.** { *; }
+-keep class com.kishan.adshield.accessibility.** { *; }
+-dontwarn javax.naming.**

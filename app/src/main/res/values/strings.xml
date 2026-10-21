@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AdShield Private</string>
-    <string name="accessibility_service_description">Automatically detects and clicks Skip Ad buttons on YouTube.</string>
+    <string name="accessibility_service_description">Assists personal hands-free viewing by automatically clicking Skip Ad buttons in video apps.</string>
+    <string name="vpn_channel_name">AdShield VPN Service</string>
+    <string name="vpn_notification_title">AdShield Active</string>
+    <string name="vpn_notification_desc">Filtering ads, trackers &amp; malicious domains</string>
+    <string name="vpn_fgs_subtype">Local loopback DNS filtering for privacy protection</string>
 </resources>

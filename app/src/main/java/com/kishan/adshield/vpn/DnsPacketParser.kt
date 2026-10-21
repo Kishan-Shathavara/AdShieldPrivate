@@ -14,7 +14,8 @@ object DnsPacketParser {
         val destPort: Int,
         val ipHeaderLength: Int,
         val dnsPayloadOffset: Int,
-        val dnsPayloadLength: Int
+        val dnsPayloadLength: Int,
+        val queryType: Int = 1 // 1 for A, 28 for AAAA
     )
 
     fun parse(packet: ByteArray, length: Int): ParsedDnsPacket? {
@@ -26,7 +27,7 @@ object DnsPacketParser {
         if (length < ihl + 8) return null
 
         val protocol = packet[9].toInt() and 0xFF
-        if (protocol != 17) return null
+        if (protocol != 17) return null // UDP only
 
         val srcIp = packet.copyOfRange(12, 16)
         val dstIp = packet.copyOfRange(16, 20)
@@ -34,13 +35,14 @@ object DnsPacketParser {
         val srcPort = ((packet[ihl].toInt() and 0xFF) shl 8) or (packet[ihl + 1].toInt() and 0xFF)
         val dstPort = ((packet[ihl + 2].toInt() and 0xFF) shl 8) or (packet[ihl + 3].toInt() and 0xFF)
 
+        // DNS traffic destination port 53
         if (dstPort != 53) return null
 
         val dnsOffset = ihl + 8
         val dnsLength = length - dnsOffset
         if (dnsLength < 12) return null
 
-        val domain = extractDomainName(packet, dnsOffset, length) ?: return null
+        val (domain, qType) = extractDomainAndType(packet, dnsOffset, length) ?: return null
 
         return ParsedDnsPacket(
             domain = domain,
@@ -50,19 +52,27 @@ object DnsPacketParser {
             destPort = dstPort,
             ipHeaderLength = ihl,
             dnsPayloadOffset = dnsOffset,
-            dnsPayloadLength = dnsLength
+            dnsPayloadLength = dnsLength,
+            queryType = qType
         )
     }
 
-    private fun extractDomainName(packet: ByteArray, dnsOffset: Int, totalLength: Int): String? {
+    private fun extractDomainAndType(packet: ByteArray, dnsOffset: Int, totalLength: Int): Pair<String, Int>? {
         var pos = dnsOffset + 12
         if (pos >= totalLength) return null
 
         val sb = StringBuilder()
         while (pos < totalLength) {
             val labelLen = packet[pos].toInt() and 0xFF
-            if (labelLen == 0) break
-            if ((labelLen and 0xC0) == 0xC0) break
+            if (labelLen == 0) {
+                pos++
+                break
+            }
+            if ((labelLen and 0xC0) == 0xC0) {
+                // Compression pointer
+                pos += 2
+                break
+            }
             pos++
             if (pos + labelLen > totalLength) return null
             if (sb.isNotEmpty()) sb.append('.')
@@ -71,11 +81,27 @@ object DnsPacketParser {
             }
             pos += labelLen
         }
-        return if (sb.isNotEmpty()) sb.toString() else null
+
+        if (sb.isEmpty()) return null
+
+        var qType = 1
+        if (pos + 2 <= totalLength) {
+            qType = ((packet[pos].toInt() and 0xFF) shl 8) or (packet[pos + 1].toInt() and 0xFF)
+        }
+
+        return Pair(sb.toString(), qType)
     }
 
+    /**
+     * Builds standard RFC-compliant NXDOMAIN response.
+     * Sets QR=1, AA=1, RA=1, RCODE=3 (NXDOMAIN)
+     */
     fun buildBlockedDnsResponse(requestPacket: ByteArray, parsed: ParsedDnsPacket): ByteArray {
-        val dnsReq = requestPacket.copyOfRange(parsed.dnsPayloadOffset, parsed.dnsPayloadOffset + parsed.dnsPayloadLength)
+        val dnsReq = requestPacket.copyOfRange(
+            parsed.dnsPayloadOffset,
+            parsed.dnsPayloadOffset + parsed.dnsPayloadLength
+        )
+        // Flags: 0x8183 = QR(1), RD(1), RA(1), RCODE(3: NXDOMAIN)
         dnsReq[2] = 0x81.toByte()
         dnsReq[3] = 0x83.toByte()
         return wrapUdpIpResponse(parsed, dnsReq)
@@ -87,24 +113,26 @@ object DnsPacketParser {
         val totalLen = ipHeaderLen + udpHeaderLen + dnsResponsePayload.size
         val buffer = ByteBuffer.allocate(totalLen)
 
-        buffer.put(0x45.toByte())
-        buffer.put(0x00.toByte())
+        // IPv4 Header
+        buffer.put(0x45.toByte()) // Version 4, IHL 5
+        buffer.put(0x00.toByte()) // DSCP / ECN
         buffer.putShort(totalLen.toShort())
-        buffer.putShort(0.toShort())
-        buffer.putShort(0x4000.toShort())
-        buffer.put(64.toByte())
-        buffer.put(17.toByte())
-        buffer.putShort(0.toShort())
-        buffer.put(parsed.destIp)
-        buffer.put(parsed.sourceIp)
+        buffer.putShort(0.toShort()) // ID
+        buffer.putShort(0x4000.toShort()) // Flags (Don't Fragment)
+        buffer.put(64.toByte()) // TTL
+        buffer.put(17.toByte()) // Protocol (UDP)
+        buffer.putShort(0.toShort()) // Checksum placeholder
+        buffer.put(parsed.destIp) // Source is DNS server
+        buffer.put(parsed.sourceIp) // Destination is client
 
         val ipChecksum = calculateIpChecksum(buffer.array(), 0, ipHeaderLen)
         buffer.putShort(10, ipChecksum)
 
-        buffer.putShort(parsed.destPort.toShort())
-        buffer.putShort(parsed.sourcePort.toShort())
+        // UDP Header
+        buffer.putShort(parsed.destPort.toShort()) // Source Port (53)
+        buffer.putShort(parsed.sourcePort.toShort()) // Dest Port
         buffer.putShort((udpHeaderLen + dnsResponsePayload.size).toShort())
-        buffer.putShort(0.toShort())
+        buffer.putShort(0.toShort()) // UDP Checksum optional in IPv4
 
         buffer.put(dnsResponsePayload)
 

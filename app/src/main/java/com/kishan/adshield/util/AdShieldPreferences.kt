@@ -1,0 +1,86 @@
+package com.kishan.adshield.util
+
+import android.content.Context
+import android.content.SharedPreferences
+
+object AdShieldPreferences {
+    private const val PREFS_NAME = "adshield_preferences"
+    private const val KEY_VPN_ENABLED = "key_vpn_enabled"
+    private const val KEY_UPSTREAM_DNS = "key_upstream_dns"
+    private const val KEY_CUSTOM_DNS = "key_custom_dns"
+    private const val KEY_HEURISTIC_AI = "key_heuristic_ai"
+    private const val KEY_YT_AUTO_MUTE = "key_yt_auto_mute"
+    private const val KEY_LAST_SYNC_TIME = "key_last_sync_time"
+    private const val KEY_BYPASSED_APPS = "key_bypassed_apps"
+
+    private fun prefs(context: Context): SharedPreferences {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun isVpnEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_VPN_ENABLED, false)
+    }
+
+    fun setVpnEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VPN_ENABLED, enabled).apply()
+    }
+
+    fun getUpstreamDns(context: Context): String {
+        return prefs(context).getString(KEY_UPSTREAM_DNS, "AdGuard (94.140.14.14)") ?: "AdGuard (94.140.14.14)"
+    }
+
+    fun setUpstreamDns(context: Context, dns: String) {
+        prefs(context).edit().putString(KEY_UPSTREAM_DNS, dns).apply()
+    }
+
+    fun getCustomDns(context: Context): String {
+        return prefs(context).getString(KEY_CUSTOM_DNS, "94.140.14.14") ?: "94.140.14.14"
+    }
+
+    fun setCustomDns(context: Context, ip: String) {
+        prefs(context).edit().putString(KEY_CUSTOM_DNS, ip.trim()).apply()
+    }
+
+    fun isHeuristicAiEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_HEURISTIC_AI, true)
+    }
+
+    fun setHeuristicAiEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HEURISTIC_AI, enabled).apply()
+    }
+
+    fun isYtAutoMuteEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_YT_AUTO_MUTE, false)
+    }
+
+    fun setYtAutoMuteEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_YT_AUTO_MUTE, enabled).apply()
+    }
+
+    fun getLastSyncTime(context: Context): Long {
+        return prefs(context).getLong(KEY_LAST_SYNC_TIME, 0L)
+    }
+
+    fun setLastSyncTime(context: Context, time: Long) {
+        prefs(context).edit().putLong(KEY_LAST_SYNC_TIME, time).apply()
+    }
+
+    fun getBypassedApps(context: Context): Set<String> {
+        return prefs(context).getStringSet(KEY_BYPASSED_APPS, emptySet()) ?: emptySet()
+    }
+
+    fun setBypassedApps(context: Context, apps: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_BYPASSED_APPS, apps).apply()
+    }
+
+    fun getUpstreamDnsIp(context: Context): String {
+        val selected = getUpstreamDns(context)
+        return when {
+            selected.contains("Cloudflare") -> "1.1.1.1"
+            selected.contains("Quad9") -> "9.9.9.9"
+            selected.contains("Google") -> "8.8.8.8"
+            selected.contains("Custom") -> getCustomDns(context)
+            else -> "94.140.14.14" // Default AdGuard DNS for extra filtering
+        }
+    }
+}

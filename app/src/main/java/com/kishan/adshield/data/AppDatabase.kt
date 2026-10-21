@@ -9,16 +9,17 @@ data class DnsLog(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val domain: String,
     val appName: String,
-    val packageName: String,
+    val packageName: String = "",
     val isBlocked: Boolean,
-    val type: String = "DNS",
+    val reason: String = "BLOCKLIST",
     val timestamp: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "custom_rules")
 data class CustomRule(
     @PrimaryKey val domain: String,
-    val isBlocked: Boolean
+    val isBlocked: Boolean,
+    val source: String = "USER"
 )
 
 @Dao
@@ -26,7 +27,7 @@ interface AdShieldDao {
     @Insert
     suspend fun insertLog(log: DnsLog)
 
-    @Query("SELECT * FROM dns_logs ORDER BY timestamp DESC LIMIT 300")
+    @Query("SELECT * FROM dns_logs ORDER BY timestamp DESC LIMIT 400")
     fun getRecentLogs(): Flow<List<DnsLog>>
 
     @Query("SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1")
@@ -34,6 +35,12 @@ interface AdShieldDao {
 
     @Query("SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 0")
     fun getAllowedCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM custom_rules WHERE source = 'AUTO-DETECTED'")
+    fun getAutoDetectedCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM dns_logs WHERE reason = 'ACCESSIBILITY-SKIP'")
+    fun getYtSkippedCount(): Flow<Int>
 
     @Query("DELETE FROM dns_logs")
     suspend fun clearLogs()
@@ -44,14 +51,17 @@ interface AdShieldDao {
     @Delete
     suspend fun deleteRule(rule: CustomRule)
 
-    @Query("SELECT * FROM custom_rules")
+    @Query("SELECT * FROM custom_rules ORDER BY source ASC, domain ASC")
     fun getAllRules(): Flow<List<CustomRule>>
 
     @Query("SELECT * FROM custom_rules")
     suspend fun getAllRulesSync(): List<CustomRule>
+
+    @Query("DELETE FROM custom_rules WHERE source = 'AUTO-DETECTED'")
+    suspend fun deleteAutoDetectedRules()
 }
 
-@Database(entities = [DnsLog::class, CustomRule::class], version = 1, exportSchema = false)
+@Database(entities = [DnsLog::class, CustomRule::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AdShieldDao
 
@@ -64,7 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
                 Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "adshield_db"
+                    "adshield_secure_db"
                 ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
             }
         }

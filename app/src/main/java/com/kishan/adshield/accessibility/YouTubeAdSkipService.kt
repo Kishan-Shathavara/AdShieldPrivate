@@ -1,10 +1,13 @@
 package com.kishan.adshield.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.media.AudioManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.DnsLog
+import com.kishan.adshield.util.AdShieldPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,14 +22,23 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var lastSkipTimestamp = 0L
+    private var isAudioMutedByAdShield = false
+    private var previousVolume = -1
 
     private val skipButtonIds = listOf(
         "com.google.android.youtube:id/skip_ad_button",
         "com.google.android.youtube:id/modern_skip_ad_button",
-        "com.google.android.youtube:id/ad_progress_text"
+        "com.google.android.youtube:id/ad_progress_text",
+        "com.google.android.youtube:id/countdown_skip_ad_button",
+        "com.google.android.youtube:id/skip_ad_button_container",
+        "com.google.android.youtube:id/companion_ad_close_button",
+        "com.google.android.youtube:id/close_button"
     )
 
-    private val skipTexts = listOf("Skip", "Skip ad", "Skip ads", "Skip Ad", "Skip Ads")
+    private val skipTexts = listOf(
+        "Skip", "Skip ad", "Skip ads", "Skip Ad", "Skip Ads",
+        "Skip in", "Skip advertisement", "Close", "Dismiss", "Close ad"
+    )
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -36,34 +48,77 @@ class YouTubeAdSkipService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val rootNode = rootInActiveWindow ?: return
 
+        // 1. Check for Skip Buttons by View ID
         for (id in skipButtonIds) {
             val nodes = rootNode.findAccessibilityNodeInfosByViewId(id)
             for (node in nodes) {
                 if (clickNodeOrParent(node)) {
-                    logYouTubeSkip("Skipped YouTube Video Ad (ID match)")
+                    logYouTubeSkip("Skipped YouTube Ad")
+                    unmuteAudioIfMuted()
                     return
                 }
             }
         }
 
+        // 2. Check for Skip Buttons by Text or Content Description
         for (text in skipTexts) {
             val nodes = rootNode.findAccessibilityNodeInfosByText(text)
             for (node in nodes) {
                 val nodeText = node.text?.toString()?.trim() ?: ""
-                if (skipTexts.any { it.equals(nodeText, ignoreCase = true) }) {
+                val desc = node.contentDescription?.toString()?.trim() ?: ""
+                if (skipTexts.any { it.equals(nodeText, ignoreCase = true) || it.equals(desc, ignoreCase = true) }) {
                     if (clickNodeOrParent(node)) {
-                        logYouTubeSkip("Skipped YouTube Video Ad ('$nodeText')")
+                        logYouTubeSkip("Skipped YouTube Ad ('${if (nodeText.isNotEmpty()) nodeText else desc}')")
+                        unmuteAudioIfMuted()
                         return
                     }
                 }
             }
+        }
+
+        // 3. Handle Auto-Mute during unskippable ads if enabled
+        if (AdShieldPreferences.isYtAutoMuteEnabled(applicationContext)) {
+            handleAdAudioMute(rootNode)
+        }
+    }
+
+    private fun handleAdAudioMute(rootNode: AccessibilityNodeInfo) {
+        val adIndicators = listOf("Ad", "Sponsored", "Ad 1 of", "Ad 2 of")
+        var isAdPlaying = false
+
+        for (indicator in adIndicators) {
+            val nodes = rootNode.findAccessibilityNodeInfosByText(indicator)
+            if (nodes.isNotEmpty()) {
+                isAdPlaying = true
+                break
+            }
+        }
+
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (isAdPlaying && !isAudioMutedByAdShield) {
+            previousVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+            isAudioMutedByAdShield = true
+        } else if (!isAdPlaying && isAudioMutedByAdShield) {
+            unmuteAudioIfMuted()
+        }
+    }
+
+    private fun unmuteAudioIfMuted() {
+        if (isAudioMutedByAdShield) {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (previousVolume >= 0) {
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, previousVolume, 0)
+            }
+            isAudioMutedByAdShield = false
+            previousVolume = -1
         }
     }
 
     private fun clickNodeOrParent(node: AccessibilityNodeInfo?): Boolean {
         var current = node
         var depth = 0
-        while (current != null && depth < 4) {
+        while (current != null && depth < 5) {
             if (current.isClickable) {
                 val clicked = current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 if (clicked) return true
@@ -76,25 +131,30 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private fun logYouTubeSkip(detail: String) {
         val now = System.currentTimeMillis()
-        if (now - lastSkipTimestamp < 2500) return
+        if (now - lastSkipTimestamp < 2000) return
         lastSkipTimestamp = now
 
         scope.launch {
-            AppDatabase.getInstance(applicationContext).dao().insertLog(
-                DnsLog(
-                    domain = detail,
-                    appName = "YouTube",
-                    packageName = "com.google.android.youtube",
-                    isBlocked = true,
-                    type = "YOUTUBE"
+            try {
+                AppDatabase.getInstance(applicationContext).dao().insertLog(
+                    DnsLog(
+                        domain = detail,
+                        appName = "YouTube",
+                        packageName = "com.google.android.youtube",
+                        isBlocked = true,
+                        reason = "ACCESSIBILITY-SKIP"
+                    )
                 )
-            )
+            } catch (_: Exception) {}
         }
     }
 
-    override fun onInterrupt() {}
+    override fun onInterrupt() {
+        unmuteAudioIfMuted()
+    }
 
     override fun onDestroy() {
+        unmuteAudioIfMuted()
         isServiceEnabledFlow.value = false
         super.onDestroy()
     }
