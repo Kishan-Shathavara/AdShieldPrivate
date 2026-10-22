@@ -3,35 +3,66 @@ package com.kishan.adshield.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.VpnService
 import android.os.Build
+import android.util.Log
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.vpn.AdBlockVpnService
 import com.kishan.adshield.worker.BlocklistSyncWorker
 
 class BootReceiver : BroadcastReceiver() {
+
+    companion object {
+        private const val TAG = "BootReceiver"
+    }
+
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
-        if (action == Intent.ACTION_BOOT_COMPLETED ||
-            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
-            action == "android.intent.action.QUICKBOOT_POWERON"
-        ) {
-            // Re-schedule 12-hour background host sync
-            BlocklistSyncWorker.schedule12HourSync(context)
+        Log.d(TAG, "AdShield BootReceiver received action: $action")
 
-            // Auto-start VPN only when: (a) VPN was running before reboot AND
-            // (b) the user explicitly enabled "Auto-start on boot" in Settings.
-            val shouldAutoStart = AdShieldPreferences.isAutoStartEnabled(context) &&
-                                  AdShieldPreferences.isVpnEnabled(context)
-            if (shouldAutoStart) {
+        val validActions = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.intent.action.QUICKBOOT_POWERON",
+            "com.htc.intent.action.QUICKBOOT_POWERON"
+        )
+
+        if (action in validActions) {
+            // Re-schedule 12-hour background host sync
+            try {
+                BlocklistSyncWorker.schedule12HourSync(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to schedule sync worker on boot", e)
+            }
+
+            // Auto-start VPN if enabled by user in Settings and VPN permission was previously granted
+            val isAutoStartEnabled = AdShieldPreferences.isAutoStartEnabled(context)
+            val isVpnPermissionGranted = VpnService.prepare(context) == null
+
+            Log.d(TAG, "Auto-start check: enabled=$isAutoStartEnabled, vpnPermissionGranted=$isVpnPermissionGranted")
+
+            if (isAutoStartEnabled && isVpnPermissionGranted) {
                 val vpnIntent = Intent(context, AdBlockVpnService::class.java).apply {
                     this.action = AdBlockVpnService.ACTION_START
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(vpnIntent)
-                } else {
-                    context.startService(vpnIntent)
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(vpnIntent)
+                    } else {
+                        context.startService(vpnIntent)
+                    }
+                    Log.i(TAG, "AdShield VPN service successfully launched on boot.")
+                } catch (e: Exception) {
+                    Log.e(TAG, "startForegroundService failed on boot, attempting startService fallback", e)
+                    try {
+                        context.startService(vpnIntent)
+                    } catch (e2: Exception) {
+                        Log.e(TAG, "All boot launch attempts failed", e2)
+                    }
                 }
             }
         }
     }
 }
+

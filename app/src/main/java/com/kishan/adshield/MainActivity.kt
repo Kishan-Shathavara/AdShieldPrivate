@@ -41,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.data.*
 import com.kishan.adshield.util.AdShieldPreferences
+import com.kishan.adshield.util.AutoStartHelper
 import com.kishan.adshield.vpn.AdBlockVpnService
 import com.kishan.adshield.vpn.DnsCache
 import com.kishan.adshield.worker.BlocklistSyncWorker
@@ -1038,27 +1039,58 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
         // Auto-start on Boot Toggle
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Auto-start on Boot", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(14.dp))
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Auto-start on Boot", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(14.dp))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Automatically starts AdShield AI Firewall when your phone boots or restarts.",
+                                style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = isAutoStartEnabled,
+                            onCheckedChange = {
+                                isAutoStartEnabled = it
+                                AdShieldPreferences.setAutoStartEnabled(context, it)
+                                if (it && AutoStartHelper.isCustomOem()) {
+                                    AutoStartHelper.openAutoStartPermission(context)
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                        )
+                    }
+
+                    if (isAutoStartEnabled) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                AutoStartHelper.openAutoStartPermission(context)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
+                        ) {
+                            Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Grant ${AutoStartHelper.getOemName()} Autostart Permission", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Automatically starts AdShield AI Firewall when your phone boots or restarts. Requires VPN permission was previously granted.",
-                            style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8)
+                            "Xiaomi / MIUI / Vivo / OPPO: Enable 'Autostart' & set Battery Saver to 'No restrictions' so the OS allows launching on boot.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF64748B)
                         )
                     }
-                    Switch(
-                        checked = isAutoStartEnabled,
-                        onCheckedChange = {
-                            isAutoStartEnabled = it
-                            AdShieldPreferences.setAutoStartEnabled(context, it)
-                        },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
-                    )
                 }
             }
         }

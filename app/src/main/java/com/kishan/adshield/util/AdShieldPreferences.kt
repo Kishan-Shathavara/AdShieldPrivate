@@ -17,7 +17,24 @@ object AdShieldPreferences {
     private const val KEY_AUTO_START = "key_auto_start_on_boot"
     private const val KEY_SHOW_NOTIFICATION = "key_show_notification"
 
+    @Volatile
+    private var isMigrated = false
+
     private fun prefs(context: Context): SharedPreferences {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            val deviceContext = if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext()
+            if (!isMigrated) {
+                synchronized(this) {
+                    if (!isMigrated) {
+                        try {
+                            deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME)
+                        } catch (_: Exception) {}
+                        isMigrated = true
+                    }
+                }
+            }
+            return deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        }
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
