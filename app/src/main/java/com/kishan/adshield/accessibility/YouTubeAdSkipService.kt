@@ -2,15 +2,23 @@ package com.kishan.adshield.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.app.NotificationCompat
+import com.kishan.adshield.R
 import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.DnsLog
 import com.kishan.adshield.util.AdShieldPreferences
@@ -75,16 +83,49 @@ class YouTubeAdSkipService : AccessibilityService() {
         "com.google.android.youtube:id/ad_choices_button"
     )
 
+    private var isDisablingSelf = false
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        isDisablingSelf = false
         isServiceEnabledFlow.value = true
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val eventPkg = event?.packageName?.toString() ?: ""
+
+        // 1. Check if a bypassed app (e.g. iMobile, banking apps) was launched:
+        if (isDisablingSelf) return
+        if (eventPkg.isNotEmpty() && AdShieldPreferences.isAutoDisableAccessibilityEnabled(applicationContext)) {
+            val bypassed = AdShieldPreferences.getBypassedApps(applicationContext)
+            if (bypassed.contains(eventPkg)) {
+                isDisablingSelf = true
+                Log.w("YouTubeAdSkipService", "Bypassed app launched: $eventPkg. Auto-disabling Accessibility to protect banking security.")
+                val appLabel = try {
+                    val appInfo = packageManager.getApplicationInfo(eventPkg, 0)
+                    packageManager.getApplicationLabel(appInfo).toString()
+                } catch (_: Exception) {
+                    eventPkg
+                }
+                showReenableNotification(appLabel)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    disableSelf()
+                }
+                return
+            }
+        }
+
+        // 2. Fast-path filter: if not one of our supported media players, ignore immediately to conserve battery
+        val isSupportedMediaApp = eventPkg.contains("youtube") || eventPkg.contains("spotify") ||
+                eventPkg.contains("twitch") || eventPkg.contains("soundcloud")
+        if (eventPkg.isNotEmpty() && !isSupportedMediaApp) {
+            return
+        }
+
         val allRoots = getAllActiveRoots(event)
         if (allRoots.isEmpty()) return
 
-        val pkg = event?.packageName?.toString() ?: allRoots.firstOrNull()?.packageName?.toString() ?: ""
+        val pkg = if (eventPkg.isNotEmpty()) eventPkg else allRoots.firstOrNull()?.packageName?.toString() ?: ""
         val appName = when {
             pkg.contains("spotify") -> "Spotify"
             pkg.contains("twitch") -> "Twitch"
@@ -661,6 +702,38 @@ class YouTubeAdSkipService : AccessibilityService() {
                 )
             } catch (e: Exception) {}
         }
+    }
+
+    private fun showReenableNotification(appLabel: String) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val channelId = "adshield_accessibility_security_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "AdShield Security Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifies when Accessibility is paused for banking security"
+                setShowBadge(true)
+            }
+            manager.createNotificationChannel(channel)
+        }
+        val settingsIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            this, 101, settingsIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("YouTube Skipper Paused for $appLabel")
+            .setContentText("Accessibility paused for banking security. Tap to re-enable when finished.")
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        manager.notify(2027, notification)
     }
 
     override fun onInterrupt() {

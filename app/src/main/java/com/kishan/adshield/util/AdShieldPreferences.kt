@@ -16,6 +16,7 @@ object AdShieldPreferences {
     private const val KEY_YT_AD_CENTER_BLOCK = "key_yt_ad_center_block"
     private const val KEY_AUTO_START = "key_auto_start_on_boot"
     private const val KEY_SHOW_NOTIFICATION = "key_show_notification"
+    private const val KEY_AUTO_DISABLE_ACCESSIBILITY = "key_auto_disable_accessibility_on_bypass"
 
     @Volatile
     private var isMigrated = false
@@ -161,5 +162,15 @@ object AdShieldPreferences {
     fun setNotificationEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_SHOW_NOTIFICATION, enabled).apply()
     }
+
+    /** Whether to automatically turn off Accessibility service when a bypassed app (e.g. banking) is opened. Default: true. */
+    fun isAutoDisableAccessibilityEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_AUTO_DISABLE_ACCESSIBILITY, true)
+    }
+
+    fun setAutoDisableAccessibilityEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_DISABLE_ACCESSIBILITY, enabled).apply()
+    }
 }
+
 

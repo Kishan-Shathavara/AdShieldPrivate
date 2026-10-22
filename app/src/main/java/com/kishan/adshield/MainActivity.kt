@@ -847,6 +847,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
     var isYtAdCenterBlockEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAdCenterBlockEnabled(context)) }
     var isAutoStartEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoStartEnabled(context)) }
     var isNotificationEnabled by remember { mutableStateOf(AdShieldPreferences.isNotificationEnabled(context)) }
+    var isAutoDisableAccessibilityEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoDisableAccessibilityEnabled(context)) }
     var customDnsIp by remember { mutableStateOf(AdShieldPreferences.getCustomDns(context)) }
     val bypassedAppsCount = remember { AdShieldPreferences.getBypassedApps(context).size }
     var cacheCount by remember { mutableIntStateOf(DnsCache.size()) }
@@ -943,6 +944,43 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                         Icon(Icons.Default.Apps, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Configure App Bypass List", fontWeight = FontWeight.Bold)
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1E293B)))
+                    Spacer(Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Auto-Pause Accessibility for Bypassed Apps", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color(0xFFE2E8F0))
+                                Spacer(Modifier.width(6.dp))
+                                Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19)) {
+                                    Text("BANKING FIX", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Automatically turns off the YouTube Auto-Skipper Accessibility service when opening any bypassed app (e.g. iMobile, banking apps) so anti-accessibility security scans pass. A notification is posted to re-enable it when you're done.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = isAutoDisableAccessibilityEnabled,
+                            onCheckedChange = {
+                                isAutoDisableAccessibilityEnabled = it
+                                AdShieldPreferences.setAutoDisableAccessibilityEnabled(context, it)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF070B19),
+                                checkedTrackColor = Color(0xFF00E5FF)
+                            )
+                        )
                     }
                 }
             }
@@ -1286,7 +1324,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
                     }
                 }
-                Text("Bypassed apps route directly to the internet without ad-blocking (fixes banking / DRM streaming checks).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                Text("Bypassed apps route directly without ad-blocking and auto-pause Accessibility to pass banking app security scans.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
 
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
