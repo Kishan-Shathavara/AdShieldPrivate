@@ -247,73 +247,128 @@ class YouTubeAdSkipService : AccessibilityService() {
 
         adCenterState = AdCenterState.WAITING_FOR_BLOCK
         stateEnterTime = now
-        logAdSkipDirect("Detected 'My Ad Centre' - clicking Block in 600ms", "YouTube", pkg)
+        logAdSkipDirect("Detected 'My Ad Centre' - scrolling sheet & clicking Block", "YouTube", pkg)
 
         val blockRunnable = Runnable {
             pendingBlockRunnable = null
             val currentRoots = getAllActiveRoots()
-            var clicked = false
+
+            // Find the Block node (exists in tree even when off-screen in the sheet)
+            var blockNode: AccessibilityNodeInfo? = null
             outer@ for (root in currentRoots) {
                 for (node in findNodesByTextOrDesc(root, "Block", exactMatch = true)) {
-                    if (clickNode(node)) {
-                        logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Block'", "YouTube", pkg)
-                        clicked = true
-                        break@outer
+                    blockNode = node
+                    break@outer
+                }
+            }
+
+            // Scroll it into view — handles cases where Block is below the fold
+            if (blockNode != null) {
+                scrollNodeIntoView(blockNode)
+            } else {
+                // Node not yet inflated — scroll sheet to reveal it
+                scrollActiveSheet(currentRoots)
+            }
+
+            // After scroll animation settles, find and click Block
+            mainHandler.postDelayed({
+                val retryRoots = getAllActiveRoots()
+                var clicked = false
+                outer@ for (root in retryRoots) {
+                    for (node in findNodesByTextOrDesc(root, "Block", exactMatch = true)) {
+                        if (clickNode(node)) {
+                            logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Block'", "YouTube", pkg)
+                            clicked = true
+                            break@outer
+                        }
                     }
                 }
-            }
-            if (clicked) {
-                adCenterState = AdCenterState.BLOCK_CLICKED
-                stateEnterTime = System.currentTimeMillis()
-                // Immediately check if confirmation popup already appeared (fast devices / no animation)
-                // so we don't need to wait for the next accessibility event cycle.
-                val confirmRoots = getAllActiveRoots()
-                val alreadyVisible = confirmRoots.any { root ->
-                    findNodesByTextOrDesc(root, "Stop seeing this ad", exactMatch = false).isNotEmpty() ||
-                    (findNodesByTextOrDesc(root, "Continue", exactMatch = true).isNotEmpty() &&
-                     findNodesByTextOrDesc(root, "Cancel", exactMatch = true).isNotEmpty())
-                }
-                if (alreadyVisible) {
-                    adCenterState = AdCenterState.WAITING_FOR_CONTINUE
+                if (clicked) {
+                    adCenterState = AdCenterState.BLOCK_CLICKED
                     stateEnterTime = System.currentTimeMillis()
-                    logAdSkipDirect("Confirmation popup already visible - clicking Continue in 600ms", "YouTube", pkg)
-                    scheduleClickContinue(pkg)
+                    // Immediately check if confirmation popup already appeared
+                    val confirmRoots = getAllActiveRoots()
+                    val alreadyVisible = confirmRoots.any { root ->
+                        findNodesByTextOrDesc(root, "Stop seeing this ad", exactMatch = false).isNotEmpty() ||
+                        (findNodesByTextOrDesc(root, "Continue", exactMatch = true).isNotEmpty() &&
+                         findNodesByTextOrDesc(root, "Cancel", exactMatch = true).isNotEmpty())
+                    }
+                    if (alreadyVisible) {
+                        adCenterState = AdCenterState.WAITING_FOR_CONTINUE
+                        stateEnterTime = System.currentTimeMillis()
+                        logAdSkipDirect("Confirmation visible - clicking Continue in 600ms", "YouTube", pkg)
+                        scheduleClickContinue(pkg)
+                    }
+                    // Otherwise BLOCK_CLICKED waits; next TYPE_WINDOW_STATE_CHANGED triggers Continue
+                } else {
+                    // Block still not clickable after scroll — reset
+                    resetAdCenterState()
                 }
-                // Otherwise BLOCK_CLICKED state waits; next window event will trigger scheduleClickContinue
-            } else {
-                // Block button gone (sheet closed) — reset
-                resetAdCenterState()
-            }
+            }, 400L)
         }
         pendingBlockRunnable = blockRunnable
-        mainHandler.postDelayed(blockRunnable, 600L)
+        mainHandler.postDelayed(blockRunnable, 400L)  // 400ms: enough for sheet animation (~300ms)
         return true
     }
 
-    /** Schedules the Continue click with a 600ms delay. Deduplicates automatically. */
+    /**
+     * Schedules the Continue click with scroll-into-view + one retry pass.
+     * Handles dialogs where Continue is off-screen or requires scrolling.
+     */
     private fun scheduleClickContinue(pkg: String) {
         if (pendingContinueRunnable != null) return
         val runnable = Runnable {
             pendingContinueRunnable = null
             val currentRoots = getAllActiveRoots()
+
+            // First pass: try direct click
+            var continueNode: AccessibilityNodeInfo? = null
             var clicked = false
             outer@ for (root in currentRoots) {
                 for (node in findNodesByTextOrDesc(root, "Continue", exactMatch = true)) {
+                    continueNode = node
                     if (clickNode(node)) {
                         logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Continue'", "YouTube", pkg)
                         unmuteAudioIfMuted()
                         clicked = true
                         break@outer
                     }
+                    break@outer  // found but not clickable yet — will scroll
                 }
             }
+
             if (clicked) {
                 adCenterState = AdCenterState.WAITING_FOR_CLOSE
                 stateEnterTime = System.currentTimeMillis()
                 scheduleCloseAdCenter(pkg)
-            } else {
-                resetAdCenterState() // Confirmation gone; ad probably ended on its own
+                return@Runnable
             }
+
+            // Click failed — scroll Continue into view and retry
+            if (continueNode != null) scrollNodeIntoView(continueNode)
+            else scrollActiveSheet(currentRoots)
+
+            mainHandler.postDelayed({
+                val retryRoots = getAllActiveRoots()
+                var retryClicked = false
+                outer@ for (root in retryRoots) {
+                    for (node in findNodesByTextOrDesc(root, "Continue", exactMatch = true)) {
+                        if (clickNode(node)) {
+                            logAdSkipDirect("Auto-Blocked YouTube Ad: Clicked 'Continue' (after scroll)", "YouTube", pkg)
+                            unmuteAudioIfMuted()
+                            retryClicked = true
+                            break@outer
+                        }
+                    }
+                }
+                if (retryClicked) {
+                    adCenterState = AdCenterState.WAITING_FOR_CLOSE
+                    stateEnterTime = System.currentTimeMillis()
+                    scheduleCloseAdCenter(pkg)
+                } else {
+                    resetAdCenterState() // Dialog disappeared; ad ended on its own
+                }
+            }, 400L)
         }
         pendingContinueRunnable = runnable
         mainHandler.postDelayed(runnable, 600L)
@@ -417,6 +472,87 @@ class YouTubeAdSkipService : AccessibilityService() {
             return dispatchGesture(gesture, null, null)
         }
         return false
+    }
+
+    // -------------------------------------------------------------------------
+    // Scroll helpers — guarantee Block / Continue buttons are reachable without
+    // any manual user touch or swipe interaction.
+    // -------------------------------------------------------------------------
+
+    /**
+     * Brings a node into the visible area using all available strategies:
+     * 1. ACTION_SCROLL_INTO_VIEW directly on the node.
+     * 2. Walk the parent hierarchy for the first scrollable ancestor → ACTION_SCROLL_FORWARD.
+     * 3. Scan all active roots for any scrollable container → ACTION_SCROLL_FORWARD.
+     * 4. Gesture swipe-up as the last resort.
+     */
+    private fun scrollNodeIntoView(node: AccessibilityNodeInfo): Boolean {
+        // 1. Direct scroll-into-view (most reliable, no layout assumptions)
+        if (node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_INTO_VIEW)) return true
+
+        // 2. Scrollable ancestor
+        var ancestor: AccessibilityNodeInfo? = node.parent
+        var depth = 0
+        while (ancestor != null && depth < 10) {
+            if (ancestor.isScrollable) {
+                if (ancestor.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
+            }
+            ancestor = ancestor.parent
+            depth++
+        }
+
+        // 3. Any scrollable in the active roots
+        val roots = getAllActiveRoots()
+        for (root in roots) {
+            val scrollable = findFirstScrollable(root)
+            if (scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) return true
+        }
+
+        // 4. Gesture swipe-up fallback
+        return performScrollGestureUp()
+    }
+
+    /**
+     * Scrolls whatever bottom sheet / dialog is currently open to reveal content
+     * below the fold. Used when the target node is not yet in the accessibility tree.
+     */
+    private fun scrollActiveSheet(roots: List<AccessibilityNodeInfo> = getAllActiveRoots()) {
+        for (root in roots) {
+            val scrollable = findFirstScrollable(root)
+            if (scrollable?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) return
+        }
+        performScrollGestureUp()
+    }
+
+    /** Recursively finds the first scrollable node in the accessibility tree. */
+    private fun findFirstScrollable(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isScrollable) return node
+        for (i in 0 until node.childCount) {
+            val found = findFirstScrollable(node.getChild(i))
+            if (found != null) return found
+        }
+        return null
+    }
+
+    /**
+     * Dispatches a swipe-up gesture through the lower-center of the screen.
+     * Scrolls a bottom sheet's content downward, revealing items below the fold.
+     * Duration 350 ms — fast enough to not interfere with subsequent taps.
+     */
+    private fun performScrollGestureUp(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val dm = resources.displayMetrics
+        val cx     = dm.widthPixels  / 2f
+        val startY = dm.heightPixels * 0.72f
+        val endY   = dm.heightPixels * 0.30f
+        val path = Path().apply {
+            moveTo(cx, startY)
+            lineTo(cx, endY)
+        }
+        val stroke  = GestureDescription.StrokeDescription(path, 0L, 350L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        return dispatchGesture(gesture, null, null)
     }
 
     /**

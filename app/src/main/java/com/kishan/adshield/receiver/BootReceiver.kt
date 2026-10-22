@@ -18,8 +18,11 @@ class BootReceiver : BroadcastReceiver() {
             // Re-schedule 12-hour background host sync
             BlocklistSyncWorker.schedule12HourSync(context)
 
-            // Auto-start VPN if enabled prior to reboot
-            if (AdShieldPreferences.isVpnEnabled(context)) {
+            // Auto-start VPN only when: (a) VPN was running before reboot AND
+            // (b) the user explicitly enabled "Auto-start on boot" in Settings.
+            val shouldAutoStart = AdShieldPreferences.isAutoStartEnabled(context) &&
+                                  AdShieldPreferences.isVpnEnabled(context)
+            if (shouldAutoStart) {
                 val vpnIntent = Intent(context, AdBlockVpnService::class.java).apply {
                     this.action = AdBlockVpnService.ACTION_START
                 }

@@ -14,6 +14,7 @@ object AdShieldPreferences {
     private const val KEY_BYPASSED_APPS = "key_bypassed_apps"
     private const val KEY_DOH_ENABLED = "key_doh_enabled"
     private const val KEY_YT_AD_CENTER_BLOCK = "key_yt_ad_center_block"
+    private const val KEY_AUTO_START = "key_auto_start_on_boot"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -123,5 +124,14 @@ object AdShieldPreferences {
             selected.contains("Google") -> "https://dns.google/dns-query"
             else -> "https://dns.adguard-dns.com/dns-query"
         }
+    }
+
+    /** Whether AdShield should auto-start the VPN when the device boots. Default: false. */
+    fun isAutoStartEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_AUTO_START, false)
+    }
+
+    fun setAutoStartEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_START, enabled).apply()
     }
 }
