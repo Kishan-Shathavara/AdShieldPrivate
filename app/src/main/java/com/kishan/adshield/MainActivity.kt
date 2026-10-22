@@ -1210,7 +1210,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                     Text("• Version: 2.2.0-CyberShield (Android 10+ Compatible • API 29-34+)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                     Text("• Quick Settings Shade Tile: Available (swipe down notification bar)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• 100% On-Device Local Processing (Zero External Telemetry)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
-                    Text("• Zero Sensitive Permissions (QUERY_ALL_PACKAGES removed)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                    Text("• Local Per-App Firewall (QUERY_ALL_PACKAGES for App Whitelist)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                 }
             }
         }
@@ -1223,24 +1223,49 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var bypassedSet by remember { mutableStateOf(AdShieldPreferences.getBypassedApps(context)) }
+    var isLoading by remember { mutableStateOf(true) }
 
     val installedApps by produceState<List<InstalledAppItem>>(initialValue = emptyList()) {
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
-            val packages = pm.getInstalledPackages(0)
+
+            // Fast 1-shot batch query for all apps that have a launcher activity
+            val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val launchablePackages = try {
+                pm.queryIntentActivities(launchIntent, 0).map { it.activityInfo.packageName }.toSet()
+            } catch (_: Exception) {
+                emptySet()
+            }
+
+            val packages = try {
+                pm.getInstalledPackages(0)
+            } catch (_: Exception) {
+                emptyList()
+            }
+
             val list = packages.mapNotNull { pkg ->
                 val appInfo = pkg.applicationInfo ?: return@mapNotNull null
                 val isSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
-                val hasLaunchIntent = pm.getLaunchIntentForPackage(pkg.packageName) != null
-                if (hasLaunchIntent || !isSystem) {
+                val isUpdated = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                val isLaunchable = launchablePackages.contains(pkg.packageName)
+
+                // Show all launchable apps, user-installed apps, updated system apps, or currently bypassed apps
+                if (isLaunchable || !isSystem || isUpdated || bypassedSet.contains(pkg.packageName)) {
+                    val appName = try {
+                        pm.getApplicationLabel(appInfo).toString()
+                    } catch (_: Exception) {
+                        pkg.packageName
+                    }
                     InstalledAppItem(
-                        name = pm.getApplicationLabel(appInfo).toString(),
+                        name = appName,
                         packageName = pkg.packageName,
                         isBypassed = bypassedSet.contains(pkg.packageName)
                     )
                 } else null
-            }.sortedBy { it.name.lowercase() }
+            }.sortedWith(compareByDescending<InstalledAppItem> { it.isBypassed }.thenBy { it.name.lowercase() })
+
             value = list
+            isLoading = false
         }
     }
 
@@ -1261,7 +1286,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
                     }
                 }
-                Text("Bypassed apps will route directly to the internet without ad-blocking (fixes banking / DRM streaming checks).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                Text("Bypassed apps route directly to the internet without ad-blocking (fixes banking / DRM streaming checks).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
 
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -1274,9 +1299,17 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                 )
 
                 Spacer(Modifier.height(10.dp))
-                if (filteredApps.isEmpty()) {
+                if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF00E5FF))
+                    }
+                } else if (filteredApps.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (searchQuery.isBlank()) "No apps found" else "No apps matching '$searchQuery'",
+                            color = Color(0xFF94A3B8),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
