@@ -488,7 +488,7 @@ class YouTubeAdSkipService : AccessibilityService() {
      */
     private fun scrollNodeIntoView(node: AccessibilityNodeInfo): Boolean {
         // 1. Direct scroll-into-view (most reliable, no layout assumptions)
-        if (node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_INTO_VIEW)) return true
+        if (node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)) return true
 
         // 2. Scrollable ancestor
         var ancestor: AccessibilityNodeInfo? = node.parent
