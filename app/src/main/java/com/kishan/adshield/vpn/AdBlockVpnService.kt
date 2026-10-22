@@ -1,5 +1,6 @@
 package com.kishan.adshield.vpn
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -31,26 +32,35 @@ class AdBlockVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.kishan.adshield.START_VPN"
         const val ACTION_STOP = "com.kishan.adshield.STOP_VPN"
+        const val ACTION_UPDATE_NOTIFICATION = "com.kishan.adshield.UPDATE_NOTIFICATION"
+        const val CHANNEL_ID = "adshield_vpn_protection_channel"
+        const val NOTIFICATION_ID = 2026
         val isRunningFlow = MutableStateFlow(false)
         val blockedCounter = AtomicInteger(0)
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val CHANNEL_ID = "adshield_vpn_protection_channel"
-    private val NOTIFICATION_ID = 2026
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopVpn()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopVpn()
+                return START_NOT_STICKY
+            }
+            ACTION_UPDATE_NOTIFICATION -> {
+                if (isRunningFlow.value) {
+                    applyNotificationVisibility()
+                }
+                return START_STICKY
+            }
         }
-        startForegroundNotification()
+        applyNotificationVisibility()
         startVpn()
         return START_STICKY
     }
 
-    private fun startForegroundNotification() {
+    private fun ensureNotificationChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -63,6 +73,10 @@ class AdBlockVpnService : VpnService() {
             }
             manager.createNotificationChannel(channel)
         }
+    }
+
+    private fun buildNotification(contentText: String): Notification {
+        ensureNotificationChannel()
 
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java),
@@ -75,44 +89,43 @@ class AdBlockVpnService : VpnService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("AdShield AI Firewall Active")
-            .setContentText("Intercepting ads & trackers in background")
+            .setContentText(contentText)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Pause Shield", stopIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
+    }
 
-        startForeground(NOTIFICATION_ID, notification)
+    private fun applyNotificationVisibility() {
+        val showNotification = AdShieldPreferences.isNotificationEnabled(this)
+        val count = blockedCounter.get()
+        val text = if (count > 0) "$count ads & trackers blocked" else "Intercepting ads & trackers in background"
+        val notification = buildNotification(text)
+
+        if (showNotification) {
+            startForeground(NOTIFICATION_ID, notification)
+        } else {
+            // Android 8+ requires startForeground to be called if launched via startForegroundService.
+            // Calling startForeground followed by stopForeground(STOP_FOREGROUND_REMOVE) immediately
+            // fulfills the platform requirement while removing the persistent notification from the shade.
+            startForeground(NOTIFICATION_ID, notification)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(NOTIFICATION_ID)
+        }
     }
 
     private fun updateNotificationBlockedCount() {
+        if (!AdShieldPreferences.isNotificationEnabled(this)) return
         val count = blockedCounter.get()
         if (count % 5 != 0) return // Throttled notification updates to save battery
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val openIntent = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val stopIntent = PendingIntent.getService(
-            this, 1,
-            Intent(this, AdBlockVpnService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AdShield AI Firewall Active")
-            .setContentText("$count ads & trackers blocked")
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentIntent(openIntent)
-            .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "Pause Shield", stopIntent)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-
+        val notification = buildNotification("$count ads & trackers blocked")
         manager.notify(NOTIFICATION_ID, notification)
     }
 
@@ -309,6 +322,8 @@ class AdBlockVpnService : VpnService() {
         } catch (e: Exception) {}
         vpnInterface = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        manager?.cancel(NOTIFICATION_ID)
         stopSelf()
     }
 

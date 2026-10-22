@@ -845,6 +845,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
     var isYtMuteEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAutoMuteEnabled(context)) }
     var isYtAdCenterBlockEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAdCenterBlockEnabled(context)) }
     var isAutoStartEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoStartEnabled(context)) }
+    var isNotificationEnabled by remember { mutableStateOf(AdShieldPreferences.isNotificationEnabled(context)) }
     var customDnsIp by remember { mutableStateOf(AdShieldPreferences.getCustomDns(context)) }
     val bypassedAppsCount = remember { AdShieldPreferences.getBypassedApps(context).size }
     var cacheCount by remember { mutableIntStateOf(DnsCache.size()) }
@@ -1062,31 +1063,108 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
             }
         }
 
-        // Notification Bar VPN Toggle Info
+        // Static Firewall Status Notification Toggle
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Firewall Status Notification", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    Icons.Default.Notifications,
+                                    contentDescription = null,
+                                    tint = Color(0xFF00E5FF),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Show persistent 'AdShield AI Firewall Active' notification in status bar with live blocked stats and Pause Shield button.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8)
+                            )
+                        }
+                        Switch(
+                            checked = isNotificationEnabled,
+                            onCheckedChange = {
+                                isNotificationEnabled = it
+                                AdShieldPreferences.setNotificationEnabled(context, it)
+                                if (AdBlockVpnService.isRunningFlow.value) {
+                                    val intent = Intent(context, AdBlockVpnService::class.java).apply {
+                                        action = AdBlockVpnService.ACTION_UPDATE_NOTIFICATION
+                                    }
+                                    context.startService(intent)
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color(0xFF070B19),
+                                checkedTrackColor = Color(0xFF00E5FF)
+                            )
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        putExtra(Settings.EXTRA_CHANNEL_ID, AdBlockVpnService.CHANNEL_ID)
+                                    }
+                                } else {
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    }
+                                }
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                try {
+                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.fromParts("package", context.packageName, null)
+                                    }
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {}
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("System Notification Settings", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        // Notification Bar VPN Quick Settings Tile Info
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1A0D)), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Tune, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Notification Bar Quick Toggle", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                        Text("Quick Settings Shade Tile", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "AdShield has a Quick Settings tile for one-tap VPN control directly from your notification shade:",
+                        "AdShield also provides a Quick Settings tile for one-tap VPN control directly from your notification shade:",
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8)
                     )
                     Text("1. Swipe down twice to open the full Quick Settings panel.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("2. Tap the pencil / edit icon to enter tile edit mode.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("3. Drag the \"AdShield\" tile into your active tiles row.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text(
-                        "Once added, tap the tile anytime to instantly pause or resume the firewall — no app needed.",
+                        "Once added, tap the tile anytime to instantly pause or resume the firewall without opening the app.",
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFF00E5FF), fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "The active VPN notification also has a \"Pause Shield\" button — tap it directly from any notification shade pull-down.",
-                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8)
                     )
                 }
             }

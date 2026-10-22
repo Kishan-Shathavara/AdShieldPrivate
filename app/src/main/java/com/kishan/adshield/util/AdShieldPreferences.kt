@@ -15,6 +15,7 @@ object AdShieldPreferences {
     private const val KEY_DOH_ENABLED = "key_doh_enabled"
     private const val KEY_YT_AD_CENTER_BLOCK = "key_yt_ad_center_block"
     private const val KEY_AUTO_START = "key_auto_start_on_boot"
+    private const val KEY_SHOW_NOTIFICATION = "key_show_notification"
 
     private fun prefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -134,4 +135,14 @@ object AdShieldPreferences {
     fun setAutoStartEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_START, enabled).apply()
     }
+
+    /** Whether the persistent status notification in the notification bar is shown. Default: true. */
+    fun isNotificationEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_SHOW_NOTIFICATION, true)
+    }
+
+    fun setNotificationEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SHOW_NOTIFICATION, enabled).apply()
+    }
 }
+
