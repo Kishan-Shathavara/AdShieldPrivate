@@ -14,15 +14,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,19 +64,34 @@ class MainActivity : ComponentActivity() {
         setContent {
             val cyberDarkColorScheme = darkColorScheme(
                 primary = Color(0xFF00E5FF),
-                onPrimary = Color(0xFF070B19),
-                primaryContainer = Color(0xFF0D253A),
+                onPrimary = Color(0xFF050B14),
+                primaryContainer = Color(0xFF0A2540),
                 onPrimaryContainer = Color(0xFF80F0FF),
-                secondary = Color(0xFF7C4DFF),
+                secondary = Color(0xFF8B5CF6),
                 onSecondary = Color(0xFFFFFFFF),
-                secondaryContainer = Color(0xFF221545),
-                onSecondaryContainer = Color(0xFFD1BFFF),
-                tertiary = Color(0xFF00F5D4),
-                background = Color(0xFF060B18),
-                surface = Color(0xFF0D152B),
-                surfaceVariant = Color(0xFF14203D),
-                error = Color(0xFFFF5252),
-                errorContainer = Color(0xFF451111)
+                secondaryContainer = Color(0xFF2E1A5A),
+                onSecondaryContainer = Color(0xFFDDD6FE),
+                tertiary = Color(0xFF10B981),
+                onTertiary = Color(0xFF022C22),
+                tertiaryContainer = Color(0xFF064E3B),
+                onTertiaryContainer = Color(0xFFA7F3D0),
+                background = Color(0xFF070B18),
+                onBackground = Color(0xFFF1F5F9),
+                surface = Color(0xFF0C1326),
+                onSurface = Color(0xFFF1F5F9),
+                surfaceVariant = Color(0xFF131D38),
+                onSurfaceVariant = Color(0xFF94A3B8),
+                surfaceContainerLowest = Color(0xFF050812),
+                surfaceContainerLow = Color(0xFF090E1D),
+                surfaceContainer = Color(0xFF0E162C),
+                surfaceContainerHigh = Color(0xFF14203D),
+                surfaceContainerHighest = Color(0xFF1A2A4E),
+                outline = Color(0xFF1E293B),
+                outlineVariant = Color(0xFF334155),
+                error = Color(0xFFEF4444),
+                onError = Color(0xFFFFFFFF),
+                errorContainer = Color(0xFF451111),
+                onErrorContainer = Color(0xFFFCA5A5)
             )
 
             MaterialTheme(colorScheme = cyberDarkColorScheme) {
@@ -154,37 +174,141 @@ fun AdShieldApp() {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color(0xFF060B18)),
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
-                                .background(Brush.radialGradient(listOf(Color(0xFF00E5FF), Color(0xFF7C4DFF)))),
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.primary,
+                                            MaterialTheme.colorScheme.secondary
+                                        )
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFF060B18), modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.background,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text("AdShield Private v2.2", fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp, color = Color(0xFFE2E8F0))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "AdShield Private",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 17.sp,
+                                    letterSpacing = 0.4.sp,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.primary
+                                ) {
+                                    Text("v2.3", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isVpnRunning) Color(0xFF10B981) else Color(0xFF64748B))
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    if (isVpnRunning) "SYSTEM PROTECTED" else "PROTECTION PAUSED",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isVpnRunning) Color(0xFF10B981) else Color(0xFF94A3B8)
+                                )
+                            }
+                        }
                     }
                 },
                 actions = {
                     if (selectedTab == 1) {
                         IconButton(onClick = { scope.launch { dao.clearLogs() } }) {
-                            Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Logs", tint = Color(0xFF94A3B8))
+                            Icon(
+                                Icons.Default.DeleteSweep,
+                                contentDescription = "Clear Logs",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF0A1024), tonalElevation = 8.dp) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Shield, contentDescription = null) }, label = { Text("Shield") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.ListAlt, contentDescription = null) }, label = { Text("Live Logs") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Storage, contentDescription = null) }, label = { Text("Hosts & AI") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Settings, contentDescription = null) }, label = { Text("Settings") })
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 4.dp
+            ) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.Shield, contentDescription = null) },
+                    label = { Text("Shield", fontWeight = FontWeight.SemiBold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.AutoMirrored.Filled.ListAlt, contentDescription = null) },
+                    label = { Text("Live Logs", fontWeight = FontWeight.SemiBold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Storage, contentDescription = null) },
+                    label = { Text("Hosts & AI", fontWeight = FontWeight.SemiBold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                    label = { Text("Settings", fontWeight = FontWeight.SemiBold) },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
             }
         }
     ) { padding ->
@@ -254,7 +378,7 @@ fun AdShieldApp() {
                             try {
                                 BlocklistManager.syncAllRemoteHosts(context)
                                 ruleCount = BlocklistManager.getRuleCount()
-                            } catch (e: Exception) {}
+                            } catch (_: Exception) {}
                             isSyncing = false
                         }
                     }
@@ -299,27 +423,26 @@ fun DashboardTab(
 ) {
     val context = LocalContext.current
     val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
-    var isIgnoringBattery by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                powerManager.isIgnoringBatteryOptimizations(context.packageName)
-            } else true
-        )
+    val isIgnoringBattery = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            powerManager.isIgnoringBatteryOptimizations(context.packageName)
+        } else true
     }
 
     val pulseTransition = rememberInfiniteTransition(label = "pulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1.0f,
-        targetValue = if (isVpnRunning) 1.08f else 1.0f,
+        targetValue = if (isVpnRunning) 1.06f else 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulseScale"
     )
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Master Hero Card
@@ -330,13 +453,15 @@ fun DashboardTab(
                     .border(
                         1.dp,
                         Brush.horizontalGradient(
-                            if (isVpnRunning) listOf(Color(0xFF00E5FF), Color(0xFF7C4DFF))
-                            else listOf(Color(0xFF334155), Color(0xFF1E293B))
+                            if (isVpnRunning) listOf(Color(0xFF00E5FF), Color(0xFF8B5CF6))
+                            else listOf(Color(0xFF1E293B), Color(0xFF0F172A))
                         ),
-                        RoundedCornerShape(24.dp)
+                        RoundedCornerShape(26.dp)
                     ),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = if (isVpnRunning) Color(0xFF0F1E38) else Color(0xFF0B1220))
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isVpnRunning) Color(0xFF0F1D38) else Color(0xFF0A1022)
+                )
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -345,22 +470,22 @@ fun DashboardTab(
                     Box(
                         modifier = Modifier
                             .scale(pulseScale)
-                            .size(76.dp)
+                            .size(84.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.radialGradient(
-                                    if (isVpnRunning) listOf(Color(0xFF00E5FF).copy(alpha = 0.35f), Color(0xFF7C4DFF).copy(alpha = 0.1f))
-                                    else listOf(Color(0xFF334155).copy(alpha = 0.3f), Color.Transparent)
+                                    if (isVpnRunning) listOf(Color(0xFF00E5FF).copy(alpha = 0.35f), Color(0xFF8B5CF6).copy(alpha = 0.10f), Color.Transparent)
+                                    else listOf(Color(0xFF1E293B).copy(alpha = 0.4f), Color.Transparent)
                                 )
                             )
-                            .border(2.dp, if (isVpnRunning) Color(0xFF00E5FF) else Color(0xFF475569), CircleShape),
+                            .border(2.dp, if (isVpnRunning) Color(0xFF00E5FF) else Color(0xFF334155), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isVpnRunning) Icons.Default.Shield else Icons.Default.Security,
                             contentDescription = null,
                             tint = if (isVpnRunning) Color(0xFF00E5FF) else Color(0xFF64748B),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                     }
 
@@ -382,12 +507,12 @@ fun DashboardTab(
                         color = Color(0xFFCBD5E1)
                     )
 
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
                     Switch(
                         checked = isVpnRunning,
                         onCheckedChange = { onToggleVpn() },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF070B19),
+                            checkedThumbColor = Color(0xFF050B14),
                             checkedTrackColor = Color(0xFF00E5FF),
                             uncheckedThumbColor = Color(0xFF64748B),
                             uncheckedTrackColor = Color(0xFF1E293B)
@@ -400,39 +525,43 @@ fun DashboardTab(
         // Metrics 4-Grid
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard(title = "Ads Blocked", value = "$blockedCount", color = Color(0xFFFF5252), icon = Icons.Default.Block, modifier = Modifier.weight(1f))
+                MetricCard(title = "Ads Blocked", value = "$blockedCount", color = Color(0xFFEF4444), icon = Icons.Default.Block, modifier = Modifier.weight(1f))
                 MetricCard(title = "AI Discovered", value = "$autoDetectedCount", color = Color(0xFF00E5FF), icon = Icons.Default.Psychology, modifier = Modifier.weight(1f))
             }
         }
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard(title = "Media Skipped", value = "$ytSkippedCount", color = Color(0xFF7C4DFF), icon = Icons.Default.SmartDisplay, modifier = Modifier.weight(1f))
-                MetricCard(title = "Allowed Queries", value = "$allowedCount", color = Color(0xFF00F5D4), icon = Icons.Default.CheckCircle, modifier = Modifier.weight(1f))
+                MetricCard(title = "Media Skipped", value = "$ytSkippedCount", color = Color(0xFF8B5CF6), icon = Icons.Default.SmartDisplay, modifier = Modifier.weight(1f))
+                MetricCard(title = "Clean Queries", value = "$allowedCount", color = Color(0xFF10B981), icon = Icons.Default.CheckCircle, modifier = Modifier.weight(1f))
             }
         }
 
         // Visual Privacy Analytics: Top Blocked Domains
         if (topBlockedDomains.isNotEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.BarChart, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Top Blocked Ad & Telemetry Endpoints", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0), style = MaterialTheme.typography.titleSmall)
+                            Text("Top Blocked Ad & Telemetry Endpoints", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), style = MaterialTheme.typography.titleSmall)
                         }
                         val maxCount = topBlockedDomains.maxOfOrNull { it.count }?.toFloat() ?: 1f
                         topBlockedDomains.forEach { stat ->
                             Column {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(stat.domain, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFCBD5E1), modifier = Modifier.weight(1f))
-                                    Text("${stat.count}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFFF5252))
+                                    Text("${stat.count}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(5.dp))
                                 LinearProgressIndicator(
-                                    progress = (stat.count / maxCount).coerceIn(0f, 1f),
-                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                                    progress = { (stat.count / maxCount).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                                     color = Color(0xFF00E5FF),
                                     trackColor = Color(0xFF1E293B)
                                 )
@@ -446,25 +575,29 @@ fun DashboardTab(
         // Visual Privacy Analytics: Top Tracking Apps
         if (topTrackingApps.isNotEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF7C4DFF), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Most Intrusive Apps on Device", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0), style = MaterialTheme.typography.titleSmall)
+                            Text("Most Intrusive Apps on Device", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), style = MaterialTheme.typography.titleSmall)
                         }
                         val maxAppCount = topTrackingApps.maxOfOrNull { it.count }?.toFloat() ?: 1f
                         topTrackingApps.forEach { stat ->
                             Column {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(stat.appName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFCBD5E1))
-                                    Text("${stat.count} blocked", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7C4DFF), fontWeight = FontWeight.Bold)
+                                    Text("${stat.count} blocked", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8B5CF6), fontWeight = FontWeight.Bold)
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(5.dp))
                                 LinearProgressIndicator(
-                                    progress = (stat.count / maxAppCount).coerceIn(0f, 1f),
-                                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                                    color = Color(0xFF7C4DFF),
+                                    progress = { (stat.count / maxAppCount).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                                    color = Color(0xFF8B5CF6),
                                     trackColor = Color(0xFF1E293B)
                                 )
                             }
@@ -478,19 +611,20 @@ fun DashboardTab(
         if (!isIgnoringBattery) {
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF23180D)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = Brush.horizontalGradient(listOf(Color(0xFFFFB300), Color(0xFFFF8F00)))),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF26190B)),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.BatterySaver, contentDescription = null, tint = Color(0xFFFFB300))
+                            Icon(Icons.Default.BatterySaver, contentDescription = null, tint = Color(0xFFF59E0B))
                             Spacer(Modifier.width(8.dp))
-                            Text("Uninterrupted Background Guard", fontWeight = FontWeight.Bold, color = Color(0xFFFFB300))
+                            Text("Uninterrupted Background Guard", fontWeight = FontWeight.Bold, color = Color(0xFFF59E0B))
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text("Allow AdShield to run in background without being killed by Android battery optimization.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFE2E8F0))
-                        Spacer(Modifier.height(10.dp))
+                        Text("Allow AdShield to run in background without being killed by Android battery optimization.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFF1F5F9))
+                        Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -500,7 +634,8 @@ fun DashboardTab(
                                     context.startActivity(intent)
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = Color(0xFF070B19))
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF050B14))
                         ) {
                             Text("Allow Background Running", fontWeight = FontWeight.Bold)
                         }
@@ -509,10 +644,14 @@ fun DashboardTab(
             }
         }
 
-        // Active Subsystems
+        // Active Subsystems Card
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("ACTIVE DEFENSE SUBSYSTEMS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
                     DefenseBadge(title = "Dual-Stack DNS Interception", subtitle = "IPv4 & IPv6 loopback prevents leaks", active = true)
                     DefenseBadge(title = "In-Memory DNS TTL Cache", subtitle = "Zero-latency repeated resolution (<1ms)", active = true)
@@ -524,21 +663,25 @@ fun DashboardTab(
 
         // Streaming Ad Auto-Skipper Card
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFFF5252))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFEF4444))
                             Spacer(Modifier.width(10.dp))
                             Text("Streaming Ad Auto-Skipper & Muter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         Badge(
                             containerColor = if (isYtSkipEnabled) Color(0xFF00E5FF) else Color(0xFF334155),
-                            contentColor = if (isYtSkipEnabled) Color(0xFF060B18) else Color(0xFF94A3B8)
+                            contentColor = if (isYtSkipEnabled) Color(0xFF050B14) else Color(0xFF94A3B8)
                         ) {
                             Text(if (isYtSkipEnabled) "ACTIVE" else "DISABLED", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontWeight = FontWeight.Bold)
                         }
@@ -548,12 +691,13 @@ fun DashboardTab(
                     Spacer(Modifier.height(14.dp))
                     FilledTonalButton(
                         onClick = onOpenAccessibility,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF1E293B), contentColor = Color(0xFF00E5FF))
                     ) {
                         Icon(Icons.Default.SettingsAccessibility, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable Streaming Auto-Skipper")
+                        Text(if (isYtSkipEnabled) "Manage Accessibility Service" else "Enable Streaming Auto-Skipper", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -563,15 +707,27 @@ fun DashboardTab(
 
 @Composable
 fun MetricCard(title: String, value: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C))) {
-        Column(modifier = Modifier.padding(14.dp)) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(title, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(8.dp))
+            Text(value, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.Black)
         }
     }
 }
@@ -580,10 +736,10 @@ fun MetricCard(title: String, value: String, color: Color, icon: androidx.compos
 fun DefenseBadge(title: String, subtitle: String, active: Boolean) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9))
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
         }
-        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = if (active) Color(0xFF00F5D4) else Color(0xFF475569), modifier = Modifier.size(18.dp))
+        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = if (active) Color(0xFF10B981) else Color(0xFF334155), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -611,59 +767,73 @@ fun LogsTab(logs: List<DnsLog>, onQuickToggleRule: (String, Boolean) -> Unit) {
             onValueChange = { searchQuery = it },
             placeholder = { Text("Search domain, tracker or app...") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF)) },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8))
+                    }
+                }
+            },
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Color(0xFF00E5FF),
                 unfocusedBorderColor = Color(0xFF1E293B),
-                focusedContainerColor = Color(0xFF0E162C),
-                unfocusedContainerColor = Color(0xFF0E162C)
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         )
 
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("ALL", "BLOCKED", "AI", "MEDIA", "ALLOWED").forEach { filterTag ->
                 FilterChip(
                     selected = selectedFilter == filterTag,
                     onClick = { selectedFilter = filterTag },
+                    shape = RoundedCornerShape(10.dp),
                     label = { Text(filterTag, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF00E5FF), selectedLabelColor = Color(0xFF070B19))
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF00E5FF),
+                        selectedLabelColor = Color(0xFF050B14),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
                 )
             }
         }
 
         if (filteredLogs.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No network activity matching filters.", color = Color(0xFF64748B))
+                Text("No network activity matching filters.", color = Color(0xFF64748B), style = MaterialTheme.typography.bodyMedium)
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 items(filteredLogs, key = { it.id }) { log ->
                     Card(
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = when {
-                                log.reason == "AI-DETECTED" -> Color(0xFF1A1F3B)
+                                log.reason == "AI-DETECTED" -> Color(0xFF16213E)
                                 log.isBlocked -> Color(0xFF241014)
-                                else -> Color(0xFF0E162C)
+                                else -> MaterialTheme.colorScheme.surfaceContainer
                             }
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(modifier = Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(text = log.domain, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFE2E8F0))
-                                Spacer(Modifier.height(3.dp))
+                                Text(text = log.domain, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFF1F5F9))
+                                Spacer(Modifier.height(4.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(text = "${log.appName} • ${timeFormatter.format(Date(log.timestamp))}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
                                     Spacer(Modifier.width(6.dp))
                                     Badge(
                                         containerColor = when (log.reason) {
                                             "AI-DETECTED" -> Color(0xFF00E5FF)
-                                            "ACCESSIBILITY-SKIP" -> Color(0xFF7C4DFF)
-                                            "BLOCKLIST" -> Color(0xFFFF5252)
-                                            else -> Color(0xFF00F5D4)
+                                            "ACCESSIBILITY-SKIP" -> Color(0xFF8B5CF6)
+                                            "BLOCKLIST" -> Color(0xFFEF4444)
+                                            else -> Color(0xFF10B981)
                                         },
-                                        contentColor = Color(0xFF070B19)
+                                        contentColor = Color(0xFF050B14)
                                     ) {
                                         Text(log.reason, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                                     }
@@ -675,8 +845,9 @@ fun LogsTab(logs: List<DnsLog>, onQuickToggleRule: (String, Boolean) -> Unit) {
                                         onQuickToggleRule(log.domain, log.isBlocked)
                                     }
                                 },
+                                shape = RoundedCornerShape(10.dp),
                                 label = { Text(if (log.isBlocked) "BLOCK" else "ALLOW", fontWeight = FontWeight.Bold, fontSize = 11.sp) },
-                                colors = AssistChipDefaults.assistChipColors(labelColor = if (log.isBlocked) Color(0xFFFF5252) else Color(0xFF00F5D4))
+                                colors = AssistChipDefaults.assistChipColors(labelColor = if (log.isBlocked) Color(0xFFEF4444) else Color(0xFF10B981))
                             )
                         }
                     }
@@ -702,24 +873,33 @@ fun RulesTab(
 ) {
     var domainInput by remember { mutableStateOf("") }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         // Multi-Source Sync Card
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Multi-Source Global Blocklists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Multi-Source Global Blocklists", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                     Text("$ruleCount active ad, tracker & malware domains loaded into memory.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = onSyncHosts,
                         enabled = !isSyncing,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF050B14))
                     ) {
                         if (isSyncing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF070B19))
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color(0xFF050B14))
                             Spacer(Modifier.width(8.dp))
-                            Text("Syncing All Enabled Sources...")
+                            Text("Syncing All Enabled Sources...", fontWeight = FontWeight.Bold)
                         } else {
                             Icon(Icons.Default.Sync, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
@@ -730,30 +910,53 @@ fun RulesTab(
             }
         }
 
-        // Subscribed Blocklist Sources List
+        // Subscribed Blocklist Sources List Header
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Subscribed Sources (${blocklistSources.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                FilledTonalButton(onClick = onOpenAddSourceDialog, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF1E293B), contentColor = Color(0xFF00E5FF))) {
+                FilledTonalButton(
+                    onClick = onOpenAddSourceDialog,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF1E293B), contentColor = Color(0xFF00E5FF))
+                ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add Source", fontSize = 12.sp)
+                    Text("Add Source", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
         items(blocklistSources, key = { it.url }) { source ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(source.name, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
-                        Text(text = if (source.ruleCount > 0) "${source.ruleCount} domains" else source.url, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(source.name, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9))
+                        Text(
+                            text = if (source.ruleCount > 0) "${source.ruleCount} domains" else source.url,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Switch(
-                        checked = source.isEnabled,
-                        onCheckedChange = { onToggleSource(source) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(
+                            checked = source.isEnabled,
+                            onCheckedChange = { onToggleSource(source) },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
+                        )
+                        IconButton(onClick = { onDeleteSource(source) }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Source", tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
         }
@@ -765,12 +968,13 @@ fun RulesTab(
                 onValueChange = { domainInput = it },
                 placeholder = { Text("Add custom domain (e.g. ads.example.com)") },
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF00E5FF),
                     unfocusedBorderColor = Color(0xFF1E293B),
-                    focusedContainerColor = Color(0xFF0E162C),
-                    unfocusedContainerColor = Color(0xFF0E162C)
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             )
         }
@@ -784,8 +988,9 @@ fun RulesTab(
                             domainInput = ""
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5252))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
                     Text("Block Domain", fontWeight = FontWeight.Bold)
                 }
@@ -796,8 +1001,10 @@ fun RulesTab(
                             domainInput = ""
                         }
                     },
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00F5D4))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF10B981)),
+                    border = BorderStroke(1.dp, Color(0xFF10B981))
                 ) {
                     Text("Whitelist", fontWeight = FontWeight.Bold)
                 }
@@ -810,22 +1017,26 @@ fun RulesTab(
                 Text("AI-Discovered & Custom Rules (${customRules.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 if (customRules.any { it.source == "AUTO-DETECTED" }) {
                     TextButton(onClick = onClearAutoDetected) {
-                        Text("Clear AI Rules", color = Color(0xFFFF5252), fontSize = 12.sp)
+                        Text("Clear AI Rules", color = Color(0xFFEF4444), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
         items(customRules, key = { it.domain }) { rule ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(rule.domain, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFE2E8F0))
+                        Text(rule.domain, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFF1F5F9))
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "${rule.source} • " + if (rule.isBlocked) "Blocked" else "Whitelisted",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (rule.isBlocked) Color(0xFFFF5252) else Color(0xFF00F5D4)
+                            color = if (rule.isBlocked) Color(0xFFEF4444) else Color(0xFF10B981)
                         )
                     }
                     IconButton(onClick = { onDeleteRule(rule) }) {
@@ -860,12 +1071,20 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
         "Custom IP"
     )
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Upstream DNS Resolver
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // SECTION 1: DNS & Encryption
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Upstream DNS Resolver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Upstream DNS Resolver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                     Text("Select your preferred privacy-preserving upstream DNS.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                     Spacer(Modifier.height(10.dp))
 
@@ -880,7 +1099,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF00E5FF))
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(dns, color = Color(0xFFCBD5E1))
+                            Text(dns, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
 
@@ -893,6 +1112,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 AdShieldPreferences.setCustomDns(context, it)
                             },
                             label = { Text("Custom DNS IPv4") },
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -903,13 +1123,17 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // DNS-over-HTTPS (DoH) Toggle
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("DNS-over-HTTPS (DoH)", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                            Text("DNS-over-HTTPS (DoH)", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                             Spacer(Modifier.width(6.dp))
-                            Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19)) {
+                            Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF050B14)) {
                                 Text("TLS 1.3", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -922,22 +1146,50 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             isDohEnabled = it
                             AdShieldPreferences.setDohEnabled(context, it)
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
                     )
                 }
             }
         }
 
-        // Per-App Whitelist / Bypass Screen Launcher
+        // In-Memory DNS Cache Status
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Per-App Whitelist & Bypass", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("In-Memory DNS Cache", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
+                        Spacer(Modifier.height(4.dp))
+                        Text("$cacheCount active cached query answers in RAM (serves repeated lookups in <1ms).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                    }
+                    TextButton(onClick = {
+                        DnsCache.clear()
+                        cacheCount = 0
+                    }) {
+                        Text("Flush Cache", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // SECTION 2: Per-App Whitelist & Banking Protection
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Per-App Whitelist & Bypass", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                     Spacer(Modifier.height(4.dp))
                     Text("Exempt specific banking or streaming apps from ad-blocking if they have anti-VPN checks ($bypassedAppsCount apps currently bypassed).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = onOpenAppBypass,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B), contentColor = Color(0xFF00E5FF))
                     ) {
@@ -957,9 +1209,9 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Auto-Pause Accessibility for Bypassed Apps", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color(0xFFE2E8F0))
+                                Text("Auto-Pause Accessibility for Bypassed Apps", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color(0xFFF1F5F9))
                                 Spacer(Modifier.width(6.dp))
-                                Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19)) {
+                                Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF050B14)) {
                                     Text("BANKING FIX", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -977,7 +1229,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 AdShieldPreferences.setAutoDisableAccessibilityEnabled(context, it)
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFF070B19),
+                                checkedThumbColor = Color(0xFF050B14),
                                 checkedTrackColor = Color(0xFF00E5FF)
                             )
                         )
@@ -986,31 +1238,16 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
             }
         }
 
-        // In-Memory DNS Cache Status
+        // SECTION 3: Intelligent Tracking & Streaming
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("In-Memory DNS Cache", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
-                        Spacer(Modifier.height(4.dp))
-                        Text("$cacheCount active cached query answers in RAM (serves repeated lookups in <1ms).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
-                    }
-                    TextButton(onClick = {
-                        DnsCache.clear()
-                        cacheCount = 0
-                    }) {
-                        Text("Flush Cache", color = Color(0xFFFF5252))
-                    }
-                }
-            }
-        }
-
-        // Intelligent Heuristic AI Toggle
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Intelligent AI Tracker Detection", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                        Text("Intelligent AI Tracker Detection", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                         Spacer(Modifier.height(4.dp))
                         Text("Detects zero-day ad endpoints and telemetry beacons in real-time, auto-adds them to blocklist.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                     }
@@ -1020,7 +1257,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             isHeuristicEnabled = it
                             AdShieldPreferences.setHeuristicAiEnabled(context, it)
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
                     )
                 }
             }
@@ -1028,10 +1265,14 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // Media Auto-Mute Toggle
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-Mute Media Streaming Ads", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                        Text("Auto-Mute Media Streaming Ads", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                         Spacer(Modifier.height(4.dp))
                         Text("Mutes media audio stream when ads play in Spotify, Twitch, SoundCloud & YouTube.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                     }
@@ -1041,7 +1282,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             isYtMuteEnabled = it
                             AdShieldPreferences.setYtAutoMuteEnabled(context, it)
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF7C4DFF))
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF8B5CF6))
                     )
                 }
             }
@@ -1049,13 +1290,17 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // YouTube My Ad Center Auto-Blocker
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(modifier = Modifier.padding(18.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("YouTube 'My Ad Center' Auto-Blocker", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                            Text("YouTube 'My Ad Center' Auto-Blocker", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                             Spacer(Modifier.width(6.dp))
-                            Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19)) {
+                            Badge(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF050B14)) {
                                 Text("NEW", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -1068,16 +1313,20 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             isYtAdCenterBlockEnabled = it
                             AdShieldPreferences.setYtAdCenterBlockEnabled(context, it)
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
                     )
                 }
             }
         }
 
-        // Auto-start on Boot Toggle
+        // SECTION 4: Automation & Background Service
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1085,9 +1334,9 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Auto-start on Boot", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                                Text("Auto-start on Boot", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                                 Spacer(Modifier.width(6.dp))
-                                Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(14.dp))
+                                Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -1104,19 +1353,20 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                     AutoStartHelper.openAutoStartPermission(context)
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
                         )
                     }
 
                     if (isAutoStartEnabled) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = {
                                 AutoStartHelper.openAutoStartPermission(context)
                             },
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
+                            border = BorderStroke(1.dp, Color(0xFF1E293B))
                         ) {
                             Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
@@ -1135,8 +1385,12 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // Static Firewall Status Notification Toggle
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1144,7 +1398,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Firewall Status Notification", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                                Text("Firewall Status Notification", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
                                     Icons.Default.Notifications,
@@ -1173,13 +1427,13 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFF070B19),
+                                checkedThumbColor = Color(0xFF050B14),
                                 checkedTrackColor = Color(0xFF00E5FF)
                             )
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = {
                             try {
@@ -1203,9 +1457,10 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 } catch (_: Exception) {}
                             }
                         },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1E293B))
+                        border = BorderStroke(1.dp, Color(0xFF1E293B))
                     ) {
                         Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
@@ -1217,12 +1472,16 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // Notification Bar VPN Quick Settings Tile Info
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1A0D)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0C1D18)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Tune, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Quick Settings Shade Tile", fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                        Text("Quick Settings Shade Tile", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                     }
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -1242,10 +1501,14 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
 
         // Security & Play Protect Status
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SECURITY & PLAY PROTECT AUDIT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF00F5D4))
-                    Text("• Version: 2.2.0-CyberShield (Android 10+ Compatible • API 29-34+)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SECURITY & PLAY PROTECT AUDIT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                    Text("• Version: 2.3.0 Material 3 (Android 10+ Compatible • API 29-34+)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                     Text("• Quick Settings Shade Tile: Available (swipe down notification bar)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• 100% On-Device Local Processing (Zero External Telemetry)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• Local Per-App Firewall (QUERY_ALL_PACKAGES for App Whitelist)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
@@ -1254,7 +1517,6 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
         }
     }
 }
-
 
 @Composable
 fun AppBypassDialog(onDismiss: () -> Unit) {
@@ -1314,29 +1576,37 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1024))
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Bypass AdShield for Apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+                    Text("Bypass AdShield for Apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
                     }
                 }
                 Text("Bypassed apps route directly without ad-blocking and auto-pause Accessibility to pass banking app security scans.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = { Text("Search installed apps...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8))
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 if (isLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF00E5FF))
@@ -1353,14 +1623,18 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(filteredApps, key = { it.packageName }) { app ->
                             val isBypassed = bypassedSet.contains(app.packageName)
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0E162C)), modifier = Modifier.fillMaxWidth()) {
+                            Card(
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(app.name, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(app.name, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Switch(
@@ -1369,7 +1643,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                                             AdShieldPreferences.toggleAppBypass(context, app.packageName)
                                             bypassedSet = AdShieldPreferences.getBypassedApps(context)
                                         },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF070B19), checkedTrackColor = Color(0xFF00E5FF))
+                                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF050B14), checkedTrackColor = Color(0xFF00E5FF))
                                     )
                                 }
                             }
@@ -1388,18 +1662,19 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1024)),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Add Custom Blocklist URL", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0))
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Add Custom Blocklist URL", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
                 Text("Supports hosts format from GitHub, AdAway, OISD, or any raw plain-text URL.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
 
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("List Name (e.g. OISD Basic)") },
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1408,6 +1683,7 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
                     value = url,
                     onValueChange = { url = it },
                     label = { Text("URL (https://...)") },
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1421,7 +1697,8 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
                                 onAddSource(name, url)
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF070B19))
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF050B14))
                     ) {
                         Text("Add Source", fontWeight = FontWeight.Bold)
                     }
