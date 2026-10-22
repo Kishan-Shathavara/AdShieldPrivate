@@ -878,22 +878,40 @@ fun DashboardTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(36.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(Color(0xFF2C1014)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFFF3B30), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFFF3B30), modifier = Modifier.size(20.dp))
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text("Streaming Ad Auto-Skipper & Muter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("YouTube, Spotify, Twitch & SoundCloud", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Streaming Ad Auto-Skipper",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "YouTube, Spotify, Twitch & SoundCloud",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF64748B),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
+                        Spacer(Modifier.width(12.dp))
                         Surface(
                             color = if (isYtSkipEnabled) Color(0xFF002A1E) else Color(0xFF1A2234),
                             shape = RoundedCornerShape(8.dp),
@@ -901,10 +919,12 @@ fun DashboardTab(
                         ) {
                             Text(
                                 if (isYtSkipEnabled) "ACTIVE" else "OFFLINE",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
                                 letterSpacing = 0.8.sp,
+                                maxLines = 1,
+                                softWrap = false,
                                 color = if (isYtSkipEnabled) Color(0xFF00E676) else Color(0xFF94A3B8)
                             )
                         }
@@ -1576,20 +1596,36 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("DNS-over-HTTPS (DoH)", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
-                                Spacer(Modifier.width(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "DNS-over-HTTPS (DoH)",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFF1F5F9),
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 Surface(
                                     color = Color(0xFF082638),
                                     shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(1.dp, Color(0xFF00E5FF))
                                 ) {
-                                    Text("TLS 1.3", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF80F0FF), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                    Text(
+                                        "TLS 1.3",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF80F0FF),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
                             Text("Encrypts upstream DNS lookups via HTTPS POST so local Wi-Fi and ISP snooping is blocked.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = isDohEnabled,
                             onCheckedChange = {
@@ -1615,6 +1651,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             Spacer(Modifier.height(2.dp))
                             Text("$cacheCount active DNS query answers cached in RAM (<1ms resolution).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                         }
+                        Spacer(Modifier.width(12.dp))
                         Surface(
                             onClick = {
                                 DnsCache.clear()
@@ -1670,17 +1707,40 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Auto-Pause Accessibility for Bypassed Apps", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFF1F5F9))
-                                Spacer(Modifier.width(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "Auto-Pause Accessibility",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color(0xFFF1F5F9),
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 Surface(
                                     color = Color(0xFF003817),
                                     shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(1.dp, Color(0xFF00E676))
                                 ) {
-                                    Text("BANKING FIX", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFFA7F3D0), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                    Text(
+                                        "BANKING FIX",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFA7F3D0),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "For Bypassed Apps",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF64748B)
+                            )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "Automatically terminates the YouTube Auto-Skipper Accessibility service when opening any bypassed app (e.g. iMobile, PhonePe, Google Pay, YONO SBI) so bank fraud scans pass without errors. A high-priority notification is posted with 1-tap re-enable shortcut.",
@@ -1688,6 +1748,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                                 color = Color(0xFF94A3B8)
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = isAutoDisableAccessibilityEnabled,
                             onCheckedChange = {
@@ -1728,6 +1789,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             Spacer(Modifier.height(4.dp))
                             Text("Inspects unknown endpoints for telemetry beacon signatures in real-time, auto-quarantining zero-day ad hosts.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = isHeuristicEnabled,
                             onCheckedChange = {
@@ -1751,6 +1813,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             Spacer(Modifier.height(4.dp))
                             Text("Mutes audio in Spotify, Twitch, SoundCloud & YouTube during ad segments, auto-restoring volume on music resumption.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = isYtMuteEnabled,
                             onCheckedChange = {
@@ -1770,20 +1833,37 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("YouTube 'My Ad Center' Auto-Blocker", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))
-                                Spacer(Modifier.width(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "YouTube Ad Center Blocker",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color(0xFFF1F5F9),
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 Surface(
                                     color = Color(0xFF082638),
                                     shape = RoundedCornerShape(4.dp),
                                     border = BorderStroke(1.dp, Color(0xFF00E5FF))
                                 ) {
-                                    Text("400ms FAST-PATH", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF80F0FF), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                    Text(
+                                        "400ms FAST-PATH",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF80F0FF),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
                             Text("Automatically clicks 'Block' -> 'Continue' -> 'Close' when My Ad Center is open to dismiss unskippable video ads completely hands-free.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
                         }
+                        Spacer(Modifier.width(12.dp))
                         Switch(
                             checked = isYtAdCenterBlockEnabled,
                             onCheckedChange = {
