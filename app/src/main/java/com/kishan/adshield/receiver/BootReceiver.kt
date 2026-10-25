@@ -20,9 +20,10 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
         Log.d(TAG, "AdShield BootReceiver received action: $action")
 
+        // LOCKED_BOOT_COMPLETED is intentionally not handled: storage (WorkManager, Room) is still
+        // encrypted then, and BOOT_COMPLETED follows right after the first unlock.
         val validActions = setOf(
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON"
@@ -37,7 +38,9 @@ class BootReceiver : BroadcastReceiver() {
             }
 
             // Auto-start VPN if enabled by user in Settings and VPN permission was previously granted
-            val isAutoStartEnabled = AdShieldPreferences.isAutoStartEnabled(context)
+            // After an app update the running VPN is killed: bring it back if it was running.
+            val wasRunning = action == Intent.ACTION_MY_PACKAGE_REPLACED && AdShieldPreferences.isVpnEnabled(context)
+            val isAutoStartEnabled = AdShieldPreferences.isAutoStartEnabled(context) || wasRunning
             val isVpnPermissionGranted = VpnService.prepare(context) == null
 
             Log.d(TAG, "Auto-start check: enabled=$isAutoStartEnabled, vpnPermissionGranted=$isVpnPermissionGranted")

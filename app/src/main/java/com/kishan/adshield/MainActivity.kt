@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.data.*
 import com.kishan.adshield.util.AdShieldPreferences
@@ -125,17 +126,17 @@ fun AdShieldApp() {
     val scope = rememberCoroutineScope()
     val dao = remember { AppDatabase.getInstance(context).dao() }
 
-    val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsState()
-    val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsState()
-    val logs by dao.getRecentLogs().collectAsState(initial = emptyList())
-    val blockedCount by dao.getBlockedCount().collectAsState(initial = 0)
-    val allowedCount by dao.getAllowedCount().collectAsState(initial = 0)
-    val autoDetectedCount by dao.getAutoDetectedCount().collectAsState(initial = 0)
-    val ytSkippedCount by dao.getYtSkippedCount().collectAsState(initial = 0)
-    val customRules by dao.getAllRules().collectAsState(initial = emptyList())
-    val blocklistSources by dao.getAllSources().collectAsState(initial = emptyList())
-    val topBlockedDomains by dao.getTopBlockedDomains().collectAsState(initial = emptyList())
-    val topTrackingApps by dao.getTopTrackingApps().collectAsState(initial = emptyList())
+    val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsStateWithLifecycle()
+    val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsStateWithLifecycle()
+    val logs by dao.getRecentLogs().collectAsStateWithLifecycle(initialValue = emptyList())
+    val blockedCount by dao.getBlockedCount().collectAsStateWithLifecycle(initialValue = 0)
+    val allowedCount by dao.getAllowedCount().collectAsStateWithLifecycle(initialValue = 0)
+    val autoDetectedCount by dao.getAutoDetectedCount().collectAsStateWithLifecycle(initialValue = 0)
+    val ytSkippedCount by dao.getYtSkippedCount().collectAsStateWithLifecycle(initialValue = 0)
+    val customRules by dao.getAllRules().collectAsStateWithLifecycle(initialValue = emptyList())
+    val blocklistSources by dao.getAllSources().collectAsStateWithLifecycle(initialValue = emptyList())
+    val topBlockedDomains by dao.getTopBlockedDomains().collectAsStateWithLifecycle(initialValue = emptyList())
+    val topTrackingApps by dao.getTopTrackingApps().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
@@ -146,6 +147,19 @@ fun AdShieldApp() {
     LaunchedEffect(Unit) {
         BlocklistManager.initialize(context)
         ruleCount = BlocklistManager.getRuleCount()
+    }
+
+    // Android 13+: without this the status / "skipper paused" notifications are silently suppressed.
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
@@ -426,11 +440,15 @@ fun AdShieldApp() {
                     onToggleSource = { source ->
                         scope.launch {
                             dao.insertSource(source.copy(isEnabled = !source.isEnabled))
+                            BlocklistManager.rebuildFeeds(context)
+                            ruleCount = BlocklistManager.getRuleCount()
                         }
                     },
                     onDeleteSource = { source ->
                         scope.launch {
                             dao.deleteSource(source)
+                            BlocklistManager.deleteSourceData(context, source.url) // its domains leave memory immediately
+                            ruleCount = BlocklistManager.getRuleCount()
                         }
                     },
                     onOpenAddSourceDialog = { showAddSourceDialog = true },
@@ -449,6 +467,7 @@ fun AdShieldApp() {
                     onOpenAppBypass = { showBypassDialog = true }
                 )
             }
+            PrivateDnsWarning(isVpnRunning = isVpnRunning, modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 
@@ -462,6 +481,7 @@ fun AdShieldApp() {
             onAddSource = { name, url ->
                 scope.launch {
                     dao.insertSource(BlocklistSource(url = url.trim(), name = name.trim()))
+                    BlocklistSyncWorker.runImmediateSync(context) // download the new feed right away
                     showAddSourceDialog = false
                 }
             }
@@ -1513,6 +1533,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
     var isNotificationEnabled by remember { mutableStateOf(AdShieldPreferences.isNotificationEnabled(context)) }
     var isAutoDisableAccessibilityEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoDisableAccessibilityEnabled(context)) }
     var customDnsIp by remember { mutableStateOf(AdShieldPreferences.getCustomDns(context)) }
+    var customDnsValid by remember { mutableStateOf(true) }
     val bypassedAppsCount = remember { AdShieldPreferences.getBypassedApps(context).size }
     var cacheCount by remember { mutableIntStateOf(DnsCache.size()) }
 
@@ -1576,9 +1597,11 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             value = customDnsIp,
                             onValueChange = {
                                 customDnsIp = it
-                                AdShieldPreferences.setCustomDns(context, it)
+                                customDnsValid = AdShieldPreferences.setCustomDns(context, it)
                             },
-                            label = { Text("Custom DNS IPv4") },
+                            label = { Text("Custom DNS: IP address or https:// DoH URL") },
+                            isError = !customDnsValid,
+                            supportingText = { if (!customDnsValid) Text("Enter an IPv4/IPv6 address or an https:// URL") },
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -1961,7 +1984,7 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Show persistent 'AdShield AI Firewall Active' notification in status bar with live blocked stats and Pause Shield button.",
+                                "Show the 'AdShield AI Firewall Active' notification with live blocked stats and Pause / Stop buttons. When off, the notification is minimized (silent, no status-bar icon) because Android requires one for a VPN service.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF94A3B8)
                             )
@@ -2018,6 +2041,18 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                 }
             }
         }
+
+        // SECTION 4a: PHONE-MAKER ADS (optional OEM feeds)
+        item {
+            Text("// PHONE-MAKER ADS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))
+        }
+        item { OemAdsCard() }
+
+        // SECTION 4b: PRIVACY / PAUSE / BACKUP
+        item {
+            Text("// PRIVACY, PAUSE & BACKUP", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))
+        }
+        item { PrivacyToolsCard() }
 
         // SECTION 5: QUICK SETTINGS TILE & AUDIT
         item {
@@ -2198,6 +2233,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
 fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    val urlValid = url.isBlank() || url.trim().startsWith("https://")
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -2229,6 +2265,8 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
                     value = url,
                     onValueChange = { url = it },
                     label = { Text("Feed URL (https://...)") },
+                    isError = !urlValid,
+                    supportingText = { if (!urlValid) Text("Only https:// feeds are accepted") },
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -2245,7 +2283,7 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (name.isNotBlank() && url.isNotBlank()) {
+                            if (name.isNotBlank() && url.isNotBlank() && urlValid) {
                                 onAddSource(name, url)
                             }
                         },

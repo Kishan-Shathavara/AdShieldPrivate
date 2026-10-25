@@ -1,0 +1,38 @@
+{
+  "skipIds": [
+    "com.google.android.youtube:id/skip_ad_button",
+    "com.google.android.youtube:id/modern_skip_ad_button"
+  ],
+  "skipTexts": [
+    "Skip",
+    "Skip ad",
+    "Skip ads"
+  ],
+  "adIndicatorTextsYoutube": [
+    "Visit advertiser",
+    "Ad 1 of",
+    "Ad 2 of"
+  ],
+  "blockTexts": [
+    "Block"
+  ],
+  "continueTexts": [
+    "Continue"
+  ],
+  "shortsContainerIds": [
+    "com.google.android.youtube:id/reel_recycler"
+  ],
+  "shortsAdTexts": [
+    "Sponsored"
+  ],
+  "companionCloseTexts": [
+    "Close ad",
+    "Dismiss ad"
+  ],
+  "metaAdTexts": [
+    "Sponsored"
+  ],
+  "metaAdDescSuffixes": [
+    ", Sponsored"
+  ]
+}

@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Scoped on purpose: only the media apps below are delivered to this service (the app also widens the
+  filter at runtime to include apps you bypass, solely to notice a banking app opening).
+  Removed vs. earlier builds: typeViewClicked / typeViewScrolled / typeViewTextChanged (never needed).
+  Added: canPerformGestures (required for the tap / swipe fallbacks to work at all).
+-->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked|typeViewScrolled|typeViewTextChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:packageNames="com.google.android.youtube,com.google.android.apps.youtube.music,com.spotify.music,tv.twitch.android.app,com.soundcloud.android"
     android:description="@string/accessibility_service_description"
-    android:notificationTimeout="50" />
-
+    android:notificationTimeout="100" />

@@ -1,0 +1,71 @@
+# Changelog
+
+## 3.3.0 - phone-maker ads & telemetry
+- New **Settings -> Phone-maker ads** card: detects your brand and offers the matching optional feed (HaGeZi native lists for Xiaomi/Redmi/POCO, Samsung, Oppo/realme/OnePlus, vivo/iQOO, Huawei). All URLs verified to download and parse. **Off until you switch it on**; switching on downloads it immediately, switching off keeps the file for quick re-enable.
+- The Xiaomi list carries a visible warning: it includes Mi Push and Mi app-store (GetApps) domains, so notifications/GetApps can break.
+- Brands without a dedicated list (Honor, Tecno/Infinix/itel, Motorola, Asus, Nothing, Lava, Micromax, Nokia, ZTE/RedMagic) are told so; stock Pixel/Android has no maker ad system.
+- Unit tests for brand detection (16 tests total).
+
+## 3.2.0 - pop-ups/redirects and Facebook/Instagram
+- **Pop-up & redirect protection (DNS level):** new default feed *HaGeZi Pop-Up & Redirect Ads* (~48k domains; verified to parse), added once to existing installs (delete it and it stays deleted). Pop-under networks (PopAds, PopCash, ExoClick, Adsterra, Monetag, HilltopAds, ClickAdu, Adcash, JuicyAds, PropellerAds) added to the built-in list and heuristic.
+- **Facebook / Instagram (opt-in, experimental):** scrolls past a post/Reel with a visible "Sponsored" label using the accessibility *scroll* action only (no taps, no gestures). Off by default; turning it on adds the Facebook, Facebook Lite and Instagram apps to the accessibility scope. Stories ads not handled. Selector discovery for these apps prints only view ids and "Sponsored" labels (never on-screen messages).
+- Fixed two compile-order slips caught by the compile check before release.
+
+## 3.1.1
+- The manual **Sync** button now also downloads the optional `selectors.json` (before, only the 12-hour background sync did).
+
+## 3.1.0 - more YouTube ad formats
+- **Shorts ads:** when the Shorts player is on screen and a *visible* "Sponsored" marker is present, the app swipes to the next Short. Rate-limited (min 1.5 s apart, max 4 per 12 s and 8 per minute) so a misdetection can never loop.
+- **Companion banners / shopping cards:** closes them when a dismiss control with an ad-specific id/label is visible.
+- **Selector discovery:** optional switch that logs visible YouTube view ids to logcat (`adb logcat -s AdShieldDump`), plus new `selectors.json` keys (`shortsContainerIds`, `shortsAdIds`, `shortsAdTexts`, `companionCloseIds`, `companionCloseTexts`) so UI changes can be fixed without a rebuild.
+- Both features have on/off toggles (Settings -> Privacy, Pause & Backup -> YouTube extras) and are included in settings export/import.
+- Not handled (by design): in-feed "Sponsored" cards and the home masthead; non-skippable / bumper ads can only be muted or waited out.
+
+## 3.0.0 - audit fixes & hardening
+
+### Build / CI
+- **Stable signing key.** CI no longer generates a new key every run (which made updates impossible to
+  install over the previous build). Key + passwords come from GitHub Secrets; without them the build still
+  works but warns that it is using a throwaway key. Passwords are no longer hardcoded anywhere.
+- `versionCode` now derives from the CI run number, so each build installs as an update.
+- R8 + resource shrinking enabled (the APK was ~40 MB). `*.keystore` / `*.jks` added to `.gitignore`.
+- Workflow runs with read-only permissions; the optional GitHub Release step lives in its own job.
+- Lint and unit tests run in CI (non-blocking). Unit tests added for the DNS parser/cache, list parser and heuristic.
+
+### VPN / DNS
+- **TUN fd is now blocking** (`setBlocking(true)`) - the loop could busy-spin a CPU core before.
+- **No more "ON but dead" state**: a null `establish()` or a dying read loop now stops the service cleanly; `onRevoke()` handled.
+- **IPv6 DNS is really intercepted** (it was silently dropped) incl. mandatory UDP checksum.
+- **DNS cache honors real TTLs** and never caches SERVFAIL/NXDOMAIN/empty/truncated answers; cached answers are served with reduced TTLs.
+- Upstream failure returns SERVFAIL immediately instead of making apps wait for a timeout; load is bounded (16 worker threads, 256 pending).
+- DoH now uses OkHttp (HTTP/2, pooled connections) with built-in bootstrap IPs for the known providers.
+- **Strict DoH** option (no plaintext fallback). **Custom DNS** now works with DoH on (IP *or* https:// URL) and is validated.
+- App-name lookup is cached per UID; DB writes are batched; foreground service stays foreground (minimized notification) when the notification is "off".
+- New: pause blocking for 15 min (notification action / Settings), `setMetered(false)`, configure intent.
+- Parser hardened: bounds-checked, ignores fragments, rejects compression pointers in questions, signed-byte bug fixed (fuzz-tested).
+
+### Blocklists
+- **Heuristic rewritten**: whole-label matches only. Previously it blocked `static.*` CDNs, `adobe.com`,
+  `addons.mozilla.org`, `admin.wordpress.com`, parcel-tracking sites, etc. and saved those blocks forever.
+- **Lists can shrink again**: one cleaned file per source, rebuilt from enabled sources + your rules.
+  Deleting a source, a rule, or clearing auto-detected rules takes effect immediately and permanently.
+- Memory-compact domain set (8 bytes/domain) - large feeds can no longer OOM the app; 3M domain cap, 120 MB download cap.
+- Parser accepts tab-separated hosts, adblock `||domain^` lines; validates every domain; HTTPS-only feeds; HTTP status checked; atomic file replace.
+- Allowlist is evaluated before blocklists at every level (a bad feed entry can't break FCM/connectivity checks).
+- Removed over-blocking seeds: `analytics.google.com`, `*.samsungdm.com`, `resolver.msg.xiaomi.net`.
+
+### Accessibility skipper
+- Scoped to the 5 media apps (XML `packageNames`, refreshed at runtime to also see bypassed apps); removed unneeded event types.
+- `canPerformGestures` added (tap/swipe fallbacks never worked without it).
+- One tree walk per throttled event instead of dozens; recycled nodes on Android 10-12.
+- Mute uses ADJUST_MUTE/UNMUTE + 6 s watchdog: leaving the app mid-ad no longer leaves the phone silent; "Sponsored" feed labels no longer trigger it.
+- Removed risky click targets (`ad_progress_text`, generic "Close"/"Dismiss" during playback); ancestor click depth limited to 2; plain "Skip" text only acted on while an ad is detected.
+- Selectors are data (`Selectors.kt`) and can be updated via an optional remote `selectors.json` (cannot widen the app list).
+- New one-tap **Ad Skipper** Quick Settings tile + notification re-enable via `WRITE_SECURE_SETTINGS` (one-time adb grant).
+
+### Data / privacy / UI
+- `allowBackup=false` (the DNS history DB was being backed up). Settings export/import added instead.
+- Log retention (1/7/30 days), 20k row cap, optional "don't log allowed queries", indices + proper Room migration 3→4 (no more destructive wipe).
+- Room singleton race fixed; UI flows are lifecycle-aware (no background re-querying); accessibility skips no longer inflate "blocked domains".
+- `POST_NOTIFICATIONS` is now requested on Android 13+. Warning banner when Private DNS (strict) bypasses the filter.
+- Boot receiver no longer exported / no LOCKED_BOOT handling; restores a running VPN after app updates.

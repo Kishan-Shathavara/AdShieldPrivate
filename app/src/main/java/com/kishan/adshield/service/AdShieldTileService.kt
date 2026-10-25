@@ -84,7 +84,11 @@ class AdShieldTileService : TileService() {
         tile.label = "AdShield"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val count = AdBlockVpnService.blockedCounter.get()
-            tile.subtitle = if (isRunning) "$count Blocked" else "Paused"
+            tile.subtitle = when {
+                !isRunning -> "Off"
+                AdBlockVpnService.isPausedFlow.value -> "Paused"
+                else -> "$count Blocked"
+            }
         }
         tile.updateTile()
     }
