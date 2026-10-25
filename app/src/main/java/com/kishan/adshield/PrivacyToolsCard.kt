@@ -165,7 +165,7 @@ fun PrivacyToolsCard() {
             Spacer(Modifier.height(10.dp))
             ToggleRow(
                 "Selector discovery (diagnostic)",
-                "Logs visible view ids to logcat (adb logcat -s AdShieldDump) so you can fix selectors.json after a YouTube/Facebook/Instagram update. YouTube output includes on-screen text; Facebook/Instagram output is limited to ids and "Sponsored" labels. Leave off normally.",
+                "Logs visible view ids to logcat (adb logcat -s AdShieldDump) so you can fix selectors.json after a YouTube/Facebook/Instagram update. YouTube output includes on-screen text; Facebook/Instagram output is limited to ids and \"Sponsored\" labels. Leave off normally.",
                 selectorDump
             ) { selectorDump = it; AdShieldPreferences.setSelectorDumpEnabled(context, it) }
             Divider()
