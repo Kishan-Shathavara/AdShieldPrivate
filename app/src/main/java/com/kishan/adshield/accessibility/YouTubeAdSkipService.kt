@@ -25,6 +25,7 @@ import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.DnsLog
 import com.kishan.adshield.receiver.ReenableReceiver
 import com.kishan.adshield.util.AdShieldPreferences
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,8 +51,8 @@ class YouTubeAdSkipService : AccessibilityService() {
         private const val TAG = "YouTubeAdSkipService"
         val isServiceEnabledFlow = MutableStateFlow(false)
 
-        private const val MIN_EVENT_INTERVAL_MS = 250L
-        private const val MAX_NODES = 700
+        private const val MIN_EVENT_INTERVAL_MS = 400L
+        private const val MAX_NODES = 500
         private const val MAX_DEPTH = 45
         private const val STATE_TIMEOUT_MS = 15_000L
         private const val MUTE_WATCHDOG_MS = 6_000L
@@ -84,7 +85,9 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
     }
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val scope = CoroutineScope(
+        Dispatchers.IO + SupervisorJob() + CoroutineExceptionHandler { _, e -> Log.w(TAG, "background task failed: ${e.message}") }
+    )
     private val mainHandler = Handler(Looper.getMainLooper())
     private val adCenterToken = Any()
 

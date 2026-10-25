@@ -5,6 +5,7 @@ import android.util.Log
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.Http
 import com.kishan.adshield.worker.BlocklistSyncWorker
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,38 +36,14 @@ object BlocklistManager {
     private const val MAX_FEED_BYTES = 120L * 1024 * 1024
     private const val USER_AGENT = "AdShield-Android/3.0"
 
-    private class Snapshot(
-        val feed: DomainSet,
-        val userBlocked: Set<String>,
-        val userAllowed: Set<String>,
-        val auto: Set<String>
-    )
-
     @Volatile
-    private var snapshot = Snapshot(DomainSet.EMPTY, emptySet(), emptySet(), emptySet())
-
-    private val seeds: Set<String> = SEED_DOMAINS.map { it.lowercase().trim() }.toHashSet()
+    private var snapshot = MatchSets.EMPTY
     private val mutex = Mutex()
     @Volatile private var initialized = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val persistedHeuristic = ConcurrentHashMap.newKeySet<String>()
-
-    /**
-     * Never blocked, at any level of the hierarchy (suffix semantics): core Android connectivity,
-     * push (FCM), Play, YouTube playback, WhatsApp/Telegram. Checked BEFORE seeds and feeds at
-     * every level, so a bad feed entry can no longer break these.
-     */
-    private val safeSystemAllowlist = setOf(
-        "google.com", "www.google.com", "googleapis.com", "gstatic.com",
-        "connectivitycheck.gstatic.com", "connectivitycheck.android.com", "clients3.google.com",
-        "play.google.com", "android.clients.google.com",
-        "mtalk.google.com", "alt1-mtalk.google.com", "alt2-mtalk.google.com", "alt3-mtalk.google.com",
-        "alt4-mtalk.google.com", "alt5-mtalk.google.com", "alt6-mtalk.google.com",
-        "alt7-mtalk.google.com", "alt8-mtalk.google.com",
-        "youtube.com", "www.youtube.com", "m.youtube.com", "ytimg.com", "ggpht.com",
-        "googlevideo.com", "github.com", "raw.githubusercontent.com",
-        "whatsapp.net", "whatsapp.com", "telegram.org"
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.w(TAG, "background task failed: ${e.message}") }
     )
+    private val persistedHeuristic = ConcurrentHashMap.newKeySet<String>()
 
     /** HaGeZi Pop-Up Ads (~48k domains of pop-up / pop-under / redirect ad infrastructure). Verified reachable; adblock syntax. */
     private val POPUP_SOURCE = BlocklistSource(
@@ -156,7 +133,7 @@ object BlocklistManager {
             }
         }
         val s = snapshot
-        snapshot = Snapshot(s.feed, ub, ua, auto) // atomic swap - no window with an empty whitelist
+        snapshot = MatchSets(s.feed, ub, ua, auto) // atomic swap - no window with an empty whitelist
         persistedHeuristic.clear()
         persistedHeuristic.addAll(auto)
     }
@@ -175,33 +152,20 @@ object BlocklistManager {
             }
         }
         val s = snapshot
-        snapshot = Snapshot(builder.build(), s.userBlocked, s.userAllowed, s.auto)
+        snapshot = MatchSets(builder.build(), s.userBlocked, s.userAllowed, s.auto)
     }
 
     // ------------------------------------------------------------------ evaluation (hot path)
 
     /** Returns Pair<isBlocked, reason> where reason is BLOCKLIST, AI-DETECTED or ALLOWED. */
     fun evaluateDomain(context: Context, domain: String): Pair<Boolean, String> {
-        val clean = domain.lowercase().trimEnd('.')
-        if (clean.isEmpty()) return Pair(false, "ALLOWED")
         val snap = snapshot
+        val result = DomainDecision.decide(domain, snap, AdShieldPreferences.isHeuristicAiEnabled(context))
 
-        var candidate = clean
-        while (true) {
-            if (snap.userAllowed.contains(candidate)) return Pair(false, "ALLOWED")
-            if (snap.userBlocked.contains(candidate)) return Pair(true, "BLOCKLIST")
-            if (safeSystemAllowlist.contains(candidate)) return Pair(false, "ALLOWED")
-            if (snap.auto.contains(candidate)) return Pair(true, "AI-DETECTED")
-            if (seeds.contains(candidate) || snap.feed.contains(candidate)) return Pair(true, "BLOCKLIST")
-            val dot = candidate.indexOf('.')
-            if (dot < 0) break
-            val parent = candidate.substring(dot + 1)
-            if (!parent.contains('.')) break // never test bare TLDs
-            candidate = parent
-        }
-
-        if (AdShieldPreferences.isHeuristicAiEnabled(context) && AdHeuristic.looksLikeAd(clean)) {
-            if (persistedHeuristic.add(clean)) {
+        if (result.blocked && result.reason == "AI-DETECTED") {
+            val clean = DomainDecision.normalize(domain)
+            // First sighting of a heuristic hit (not yet a stored rule): persist it so you can review/delete it.
+            if (!snap.auto.contains(clean) && persistedHeuristic.add(clean)) {
                 val app = context.applicationContext
                 scope.launch {
                     try {
@@ -212,16 +176,15 @@ object BlocklistManager {
                     }
                 }
             }
-            return Pair(true, "AI-DETECTED")
         }
-        return Pair(false, "ALLOWED")
+        return Pair(result.blocked, result.reason)
     }
 
     fun isBlocked(context: Context, domain: String) = evaluateDomain(context, domain).first
 
     fun getRuleCount(): Int {
         val s = snapshot
-        return seeds.size + s.feed.size + s.userBlocked.size + s.auto.size
+        return DomainDecision.SEEDS.size + s.feed.size + s.userBlocked.size + s.auto.size
     }
 
     // ------------------------------------------------------------------ presets

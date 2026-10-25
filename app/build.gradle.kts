@@ -15,7 +15,7 @@ android {
         // CI passes GITHUB_RUN_NUMBER so every build has a higher versionCode and
         // installs cleanly over the previous one. Local builds fall back to 100.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
-        versionName = "3.3.0"
+        versionName = "3.3.1"
 
         vectorDrawables {
             useSupportLibrary = true

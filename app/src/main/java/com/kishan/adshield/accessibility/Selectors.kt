@@ -139,13 +139,14 @@ object Selectors {
             val out = ArrayList<String>(arr.length())
             for (i in 0 until arr.length()) {
                 val s = arr.optString(i, "").trim()
-                if (s.isNotEmpty() && s.length <= 120) out.add(s)
+                if (s.isNotEmpty() && s.length <= 120 && out.size < 50) out.add(s) // cap: a bad file can't bloat the match lists
             }
             return if (out.isEmpty()) fallback else out
         }
         Config(
             skipIds = list("skipIds", base.skipIds),
-            skipTexts = list("skipTexts", base.skipTexts),
+            // Guard: a skip label must actually say "skip", so a bad file can't make the service click "Subscribe"/"Buy".
+            skipTexts = list("skipTexts", base.skipTexts).filter { it.contains("skip", ignoreCase = true) }.ifEmpty { base.skipTexts },
             adIndicatorIds = list("adIndicatorIds", base.adIndicatorIds),
             adIndicatorTextsYoutube = list("adIndicatorTextsYoutube", base.adIndicatorTextsYoutube),
             adIndicatorTextsOther = list("adIndicatorTextsOther", base.adIndicatorTextsOther),

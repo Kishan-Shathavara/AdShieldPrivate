@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.1 - QA / QC pass
+- **Stability:** background coroutines (VPN, accessibility, blocklist) now have an exception handler, so an unexpected error is logged instead of crashing the app; blocklist init and DNS forwarding are guarded.
+- **Blocking logic:** your own rules now always override built-in lists (a block on `youtube.com` was being overridden by built-in `m.youtube.com` / `www.youtube.com` entries). Logic extracted into a pure, unit-tested `DomainDecision` (13 precedence tests).
+- **Build safety:** Material3 opt-in added to `PrivacyToolsCard.kt` (possible compile error with `FilterChip`).
+- **UI:** selected tab survives process death; dark-mode / font / language changes no longer recreate the activity.
+- **Security hardening:** remote `selectors.json` lists capped at 50 entries and skip labels must contain "skip".
+- **Performance:** accessibility event handling reduced to 500 nodes / 400 ms (needs on-device profiling).
+- **Tests:** 29 unit tests (DNS, parsing, lists, heuristic, decision precedence, limiter, brand detection). See `AdShield_QA_QC_TestCases.xlsx` for the full matrix and what still needs a device.
+
 ## 3.3.0 - phone-maker ads & telemetry
 - New **Settings -> Phone-maker ads** card: detects your brand and offers the matching optional feed (HaGeZi native lists for Xiaomi/Redmi/POCO, Samsung, Oppo/realme/OnePlus, vivo/iQOO, Huawei). All URLs verified to download and parse. **Off until you switch it on**; switching on downloads it immediately, switching off keeps the file for quick re-enable.
 - The Xiaomi list carries a visible warning: it includes Mi Push and Mi app-store (GetApps) domains, so notifications/GetApps can break.

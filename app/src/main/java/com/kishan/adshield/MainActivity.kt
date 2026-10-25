@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.data.*
@@ -138,7 +139,7 @@ fun AdShieldApp() {
     val topBlockedDomains by dao.getTopBlockedDomains().collectAsStateWithLifecycle(initialValue = emptyList())
     val topTrackingApps by dao.getTopTrackingApps().collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
     var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
     var isSyncing by remember { mutableStateOf(false) }
     var showBypassDialog by remember { mutableStateOf(false) }

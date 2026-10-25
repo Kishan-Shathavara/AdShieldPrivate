@@ -67,7 +67,10 @@ class AdBlockVpnService : VpnService() {
 
     private var vpnInterface: ParcelFileDescriptor? = null
     private var loopJob: Job? = null
-    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    // Safety net: an unexpected exception in any background task is logged instead of crashing the whole app.
+    private val serviceScope = CoroutineScope(
+        Dispatchers.IO + SupervisorJob() + CoroutineExceptionHandler { _, e -> Log.w(TAG, "background task failed: ${e.message}") }
+    )
 
     // Bounded pool for upstream lookups so a burst of queries can't exhaust the shared IO dispatcher.
     private val forwardPool = Executors.newFixedThreadPool(16) { r ->
@@ -248,7 +251,11 @@ class AdBlockVpnService : VpnService() {
 
         loopJob = serviceScope.launch {
             val app = applicationContext
-            BlocklistManager.initialize(app)
+            try {
+                BlocklistManager.initialize(app)
+            } catch (e: Exception) {
+                Log.w(TAG, "blocklist init failed: ${e.message}") // keep going with whatever is loaded
+            }
 
             val builder = Builder()
                 .setSession("AdShield AI Firewall")
@@ -380,6 +387,9 @@ class AdBlockVpnService : VpnService() {
         serviceScope.launch(forwardDispatcher) {
             try {
                 forwardDnsQuery(packet, parsed, output)
+            } catch (e: Exception) {
+                Log.w(TAG, "forward failed: ${e.message}")
+                writePacket(output, DnsPacketParser.buildServFailResponse(packet, parsed))
             } finally {
                 pendingForwards.decrementAndGet()
             }
