@@ -58,6 +58,7 @@ class YouTubeAdSkipService : AccessibilityService() {
         private const val MUTE_WATCHDOG_MS = 6_000L
         private const val INFO_CLICK_COOLDOWN_MS = 5_000L
         private const val COMPANION_COOLDOWN_MS = 1_200L
+        private const val INTERSTITIAL_COOLDOWN_MS = 1_500L
         private const val DUMP_INTERVAL_MS = 2_000L
         private const val NOTIFICATION_ID_REENABLE = 2027
     }
@@ -96,9 +97,11 @@ class YouTubeAdSkipService : AccessibilityService() {
     private var lastInfoClick = 0L
     private var lastCompanionClick = 0L
     private var lastDump = 0L
+    private var lastInterstitialClick = 0L
     private val shortsLimiter = SwipeLimiter()
     private val metaLimiter = SwipeLimiter(minGapMs = 1_200L, maxInShortWindow = 5, maxInLongWindow = 12)
     private var metaEnabled = false
+    private var interstitialEnabled = false
     private var isDisablingSelf = false
     private var bypassedPackages: Set<String> = emptySet()
 
@@ -132,6 +135,7 @@ class YouTubeAdSkipService : AccessibilityService() {
 
     private fun refreshBypassedPackages() {
         metaEnabled = AdShieldPreferences.isMetaSkipEnabled(applicationContext)
+        interstitialEnabled = AdShieldPreferences.isCenterAdCloserEnabled(applicationContext)
         bypassedPackages = if (AdShieldPreferences.isAutoDisableAccessibilityEnabled(applicationContext))
             AdShieldPreferences.getBypassedApps(applicationContext) else emptySet()
     }
@@ -140,8 +144,13 @@ class YouTubeAdSkipService : AccessibilityService() {
     private fun applyPackageFilter() {
         try {
             val info = serviceInfo ?: return
-            val meta = if (metaEnabled) Selectors.META_PACKAGES else emptySet()
-            info.packageNames = (Selectors.MEDIA_PACKAGES + meta + bypassedPackages).toTypedArray()
+            if (interstitialEnabled) {
+                // Listen across user apps to dismiss center-screen / interstitial ads
+                info.packageNames = null
+            } else {
+                val meta = if (metaEnabled) Selectors.META_PACKAGES else emptySet()
+                info.packageNames = (Selectors.MEDIA_PACKAGES + meta + bypassedPackages).toTypedArray()
+            }
             serviceInfo = info
         } catch (e: Exception) {
             Log.w(TAG, "could not update package filter: ${e.message}")
@@ -184,7 +193,8 @@ class YouTubeAdSkipService : AccessibilityService() {
             return
         }
 
-        if (!Selectors.isSupported(pkg, metaEnabled)) return
+        if (Selectors.isSystemOrExcluded(pkg)) return
+        if (!Selectors.isSupported(pkg, metaEnabled, interstitialEnabled)) return
 
         // Throttle high-frequency content-change events; window changes are always processed.
         val now = SystemClock.uptimeMillis()
@@ -227,6 +237,11 @@ class YouTubeAdSkipService : AccessibilityService() {
             return
         }
 
+        // Center-screen & interstitial ad closer (across supported apps and YouTube)
+        if (interstitialEnabled && handleInterstitialAd(snap, pkg)) return
+
+        if (!Selectors.isYouTube(pkg) && !Selectors.MEDIA_PACKAGES.contains(pkg)) return
+
         // 1. YouTube "My Ad Center" auto-blocker
         if (isYt && AdShieldPreferences.isYtAdCenterBlockEnabled(applicationContext)) {
             if (processMyAdCenter(snap, pkg)) return
@@ -240,16 +255,24 @@ class YouTubeAdSkipService : AccessibilityService() {
 
         // 2a. Skip buttons by view id (specific enough to be safe at any time)
         for (e in snap.byId(cfg.skipIds)) {
-            if (e.node.isVisibleToUser && clickNode(e.node)) {
+            if (clickNode(e.node)) {
                 logAdSkip("Skipped $appName Ad", appName, pkg)
                 unmuteIfMuted()
                 return
             }
         }
-        // 2b. Skip buttons by text - only while an ad is really playing
+        // 2b. Skip buttons by text - when ad is playing or text explicitly matches skip
         if (adPlaying) {
-            for (e in snap.byText(cfg.skipTexts, exact = true)) {
-                if (e.node.isVisibleToUser && clickNode(e.node)) {
+            val skipCandidates = snap.entries.filter { e ->
+                val t = e.text
+                val d = e.desc
+                cfg.skipTexts.any { q ->
+                    (t.isNotEmpty() && t.contains(q, ignoreCase = true) && t.length <= 40) ||
+                    (d.isNotEmpty() && d.contains(q, ignoreCase = true) && d.length <= 40)
+                }
+            }
+            for (e in skipCandidates) {
+                if (clickNode(e.node)) {
                     logAdSkip("Skipped $appName Ad ('${e.text.ifEmpty { e.desc }}')", appName, pkg)
                     unmuteIfMuted()
                     return
@@ -266,7 +289,7 @@ class YouTubeAdSkipService : AccessibilityService() {
             if (now - lastInfoClick > INFO_CLICK_COOLDOWN_MS) {
                 val candidates = snap.byId(cfg.infoButtonIds) + snap.byText(cfg.infoButtonTexts, exact = false)
                 for (e in candidates) {
-                    if (e.node.isVisibleToUser && clickNode(e.node)) {
+                    if (clickNode(e.node)) {
                         lastInfoClick = now
                         return
                     }
@@ -389,21 +412,76 @@ class YouTubeAdSkipService : AccessibilityService() {
     private fun isAdPlaying(snap: Snapshot, pkg: String): Boolean {
         val cfg = Selectors.current
         if (snap.byId(cfg.adIndicatorIds).isNotEmpty()) return true
-        // The YouTube feed shows "Sponsored" cards - deliberately NOT an indicator.
-        return if (Selectors.isYouTube(pkg)) snap.hasText(cfg.adIndicatorTextsYoutube, false)
-        else snap.hasText(cfg.adIndicatorTextsOther, false)
+        if (Selectors.isYouTube(pkg)) {
+            if (snap.hasText(cfg.adIndicatorTextsYoutube, false)) return true
+            return snap.entries.any { e ->
+                val t = e.text
+                val d = e.desc
+                (t.startsWith("Ad ") || t.startsWith("Ad ·") || t.startsWith("Ad •") ||
+                 t.contains("· 0:") || t.contains("• 0:") || t.contains("· 1:") ||
+                 t.equals("Ad", ignoreCase = true) || t.equals("Sponsored", ignoreCase = true) ||
+                 d.contains("sponsored", ignoreCase = true) || d.startsWith("Ad ", ignoreCase = true))
+            }
+        }
+        return snap.hasText(cfg.adIndicatorTextsOther, false)
+    }
+
+    /** Closes an interstitial or center-screen dialog ad if its dismiss control is on screen. */
+    private fun handleInterstitialAd(snap: Snapshot, pkg: String): Boolean {
+        val cfg = Selectors.current
+        val now = SystemClock.uptimeMillis()
+        if (now - lastInterstitialClick < INTERSTITIAL_COOLDOWN_MS) return false
+
+        // 1. By ID
+        for (e in snap.byId(cfg.interstitialCloseIds)) {
+            if (clickNode(e.node)) {
+                lastInterstitialClick = now
+                val label = resolveAppLabel(pkg)
+                logAdSkip("Dismissed center-screen ad in $label", label, pkg)
+                return true
+            }
+        }
+
+        // 2. By text or description
+        for (e in snap.byText(cfg.interstitialCloseTexts, exact = true)) {
+            if (isDismissCandidate(e.node) && clickNode(e.node)) {
+                lastInterstitialClick = now
+                val label = resolveAppLabel(pkg)
+                logAdSkip("Dismissed center-screen ad in $label ('${e.text.ifEmpty { e.desc }}')", label, pkg)
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun resolveAppLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        Selectors.appName(pkg)
+    }
+
+    private fun isDismissCandidate(node: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        val dm = resources.displayMetrics
+        if (rect.width() <= 0 || rect.height() <= 0) return false
+        val isCompact = rect.width() <= (dm.widthPixels * 0.45f) && rect.height() <= (dm.heightPixels * 0.25f)
+        val inDismissZone = rect.top <= (dm.heightPixels * 0.35f) || rect.bottom >= (dm.heightPixels * 0.80f)
+        val t = node.text?.toString()?.trim().orEmpty()
+        val isSymbol = t == "✕" || t == "X" || t == "×" || t == "x" || t == "✖"
+        return isCompact && (inDismissZone || isSymbol)
     }
 
     // ------------------------------------------------------------------ tree access
 
-    /** Only windows belonging to a supported media app are ever read. */
+    /** Windows belonging to a supported media / active target app are read. */
     private fun mediaRoots(): List<AccessibilityNodeInfo> {
         val out = ArrayList<AccessibilityNodeInfo>(2)
         try {
             windows?.forEach { w ->
                 val r = w.root
                 if (r != null) {
-                    if (Selectors.isSupported(r.packageName?.toString(), metaEnabled)) out.add(r) else recycleQuietly(r)
+                    if (Selectors.isSupported(r.packageName?.toString(), metaEnabled, interstitialEnabled)) out.add(r) else recycleQuietly(r)
                 }
                 @Suppress("DEPRECATION") try { w.recycle() } catch (_: Exception) {}
             }
@@ -412,7 +490,7 @@ class YouTubeAdSkipService : AccessibilityService() {
         if (out.isEmpty()) {
             val r = rootInActiveWindow
             if (r != null) {
-                if (Selectors.isSupported(r.packageName?.toString(), metaEnabled)) out.add(r) else recycleQuietly(r)
+                if (Selectors.isSupported(r.packageName?.toString(), metaEnabled, interstitialEnabled)) out.add(r) else recycleQuietly(r)
             }
         }
         return out
@@ -604,8 +682,8 @@ class YouTubeAdSkipService : AccessibilityService() {
         var owned = false
         var depth = 0
         var done = false
-        while (cur != null && depth <= 2 && !done) {
-            if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) done = true
+        while (cur != null && depth <= 5 && !done) {
+            if (cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) done = true
             val next = if (done) null else cur.parent
             if (owned) recycleQuietly(cur)
             cur = next
@@ -615,7 +693,18 @@ class YouTubeAdSkipService : AccessibilityService() {
         if (cur != null && owned) recycleQuietly(cur)
         if (done) return true
 
-        if (!node.isVisibleToUser) return false
+        // Also check if any direct child is clickable (if node is a container)
+        try {
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                if (child.isClickable && child.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    recycleQuietly(child)
+                    return true
+                }
+                recycleQuietly(child)
+            }
+        } catch (_: Exception) {}
+
         val rect = Rect()
         node.getBoundsInScreen(rect)
         val dm = resources.displayMetrics

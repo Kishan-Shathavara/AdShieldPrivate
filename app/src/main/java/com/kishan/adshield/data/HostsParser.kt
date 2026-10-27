@@ -27,8 +27,9 @@ object HostsParser {
                     val ch = line[i]
                     if (ch == '^' || ch == '/' || ch == '$' || ch == '*' || ch == '|') { end = i; break }
                 }
+                if (end <= 2) return null
                 // wildcard / path rules cannot be represented as a plain domain
-                if (end < line.length && line[end] != '^' && line[end] != '|') return null
+                if (end < line.length && (line[end] == '*' || line[end] == '/')) return null
                 line.substring(2, end)
             }
             else -> {

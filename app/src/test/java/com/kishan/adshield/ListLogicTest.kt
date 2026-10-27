@@ -17,6 +17,8 @@ class ListLogicTest {
         assertEquals("tracker.example.com", HostsParser.parseLine("127.0.0.1   Tracker.Example.COM  # note"))
         assertEquals("ads.example.com", HostsParser.parseLine("ads.example.com"))
         assertEquals("ads.example.com", HostsParser.parseLine("||ads.example.com^"))
+        assertEquals("popads.net", HostsParser.parseLine("||popads.net\$popup"))
+        assertEquals("popads.net", HostsParser.parseLine("||popads.net^\$all"))
         assertEquals("wild.example.com", HostsParser.parseLine("*.wild.example.com"))
     }
 
@@ -52,7 +54,8 @@ class ListLogicTest {
     @Test fun heuristicStillCatchesRealAdHosts() {
         val ads = listOf("ads.example.com", "ads2.example.com", "adserver-01.foo.net", "pagead2.somecdn.com",
             "telemetry.vendor.io", "data.mistat.xiaomi.com", "x.applovin.com", "a.b.doubleclick.net",
-            "syndication.exoclick.com", "ads.adsterra.com", "cdn.hilltopads.net", "serve.popcash.net", "a.monetag.com")
+            "syndication.exoclick.com", "ads.adsterra.com", "cdn.hilltopads.net", "serve.popcash.net", "a.monetag.com",
+            "popunder.net", "admaven.com", "richpush.co", "startapp.com")
         for (d in ads) assertTrue("missed: $d", AdHeuristic.looksLikeAd(d))
     }
 }

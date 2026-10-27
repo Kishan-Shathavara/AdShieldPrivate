@@ -19,9 +19,11 @@ object AdHeuristic {
             // dedicated ad / measurement networks
             "applovin|inmobi|unityads|vungle|chartboost|mintegral|mobvista|criteo|taboola|" +
             "outbrain|pubmatic|rubiconproject|smartadserver|scorecardresearch|appsflyer|" +
-            "flurry|sigmob|bigoad|" +
+            "flurry|sigmob|bigoad|startapp|inner-active|smaato|ogury|tapjoy|fyber|" +
             // pop-up / pop-under / redirect networks
             "popcash|exoclick|exosrv|juicyads|adcash|clickadu|hilltopads|propellerads|adsterra|monetag|" +
+            "popunder|pop-under|popup|pop-up|admaven|richpush|richads|rollerads|evadav|clickadilla|" +
+            "galaksion|trafficjunky|tsyndicate|adxad|onclick|zeroredirect|deloplen|alwingulla|gloaphoo|realsrv|" +
             // OEM ad / stats labels
             "mistat|miui-ad|xiaomi-ad|coloros-ad|oppo-ad|vivo-ad|vivoad|samsungads|samsungacr|" +
             "hihonor-ad|hicloud-ad|transsion-ad|palmsplay-ad|moto-ad|motorola-ad|asus-ad|" +

@@ -164,7 +164,27 @@ internal val SEED_DOMAINS: List<String> = listOf(
         "dev.sigmob.com",
         "adt.toutiao.com", "ad.toutiao.com",  // ByteDance OEM pre-installs
         "ss-cnd.com", "lf-codisvideo.com",    // ByteDance CDN for OEM preloaded ads
-    // pop-up / pop-under / redirect networks
-    "popads.net", "popcash.net", "exoclick.com", "exosrv.com", "juicyads.com", "adcash.com",
-    "clickadu.com", "hilltopads.net", "propellerads.com", "adsterra.com", "monetag.com"
+        // ── YouTube & Web Video Ad Infrastructure ────────────────────────
+        "ads.google.com", "ad.youtube.com", "ads.youtube.com", "s.youtube.com",
+        "video-stats.l.google.com", "stats.g.doubleclick.net", "pubads.g.doubleclick.net",
+        "securepubads.g.doubleclick.net", "partnerad.l.google.com", "fundingchoicesmessages.google.com",
+        // ── In-App Interstitial & Center-Screen Mediation Networks ───────
+        "startappservice.com", "init.startappservice.com", "events.startappservice.com",
+        "inner-active.mobi", "ia.inner-active.mobi", "adsmol.im-apps.net",
+        "mobile.yandex.net", "appmetrica.yandex.net", "soma.smaato.net", "smaato.net",
+        "pubnative.net", "api.pubnative.net", "ogury.io", "sdk-config.ogury.io",
+        "tapjoy.com", "ws.tapjoyads.com", "kidoz.net", "casalemedia.com",
+        "smartyads.com", "ads.ironsrc.com", "adcolony.com", "fyber.com",
+        // ── Browser Pop-Up / Pop-Under / Redirect / Push Networks ─────────
+        "popads.net", "popcash.net", "exoclick.com", "exosrv.com", "juicyads.com", "adcash.com",
+        "clickadu.com", "hilltopads.net", "propellerads.com", "adsterra.com", "monetag.com",
+        "trafficjunky.com", "tsyndicate.com", "adxad.com", "trafficfactory.biz",
+        "admaven.com", "ad-maven.com", "popmyads.com", "bidvertiser.com",
+        "richpush.co", "richads.com", "daopush.com", "rollerads.com",
+        "evadav.com", "clickadilla.com", "galaksion.com", "ezmob.com",
+        "trafficstars.com", "onclickalgo.com", "onclickperformance.com",
+        "onclickpredictv1.com", "deloplen.com", "alwingulla.com", "gloaphoo.net",
+        "yllix.com", "adirk.com", "realsrv.com", "tsyndicate.net",
+        "doublepimp.com", "ero-advertising.com", "zeroredirect1.com", "zeroredirect2.com",
+        "rtmark.net", "ad-score.com", "wigetmedia.com", "asg.ptgncdn.com"
 )

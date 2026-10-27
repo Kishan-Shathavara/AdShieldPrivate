@@ -27,6 +27,8 @@ object AdShieldPreferences {
     private const val KEY_SELECTOR_DUMP = "key_selector_dump"
     private const val KEY_META_SKIP = "key_meta_skip"
     private const val KEY_PRESETS_VERSION = "key_presets_version"
+    private const val KEY_CENTER_AD_CLOSER = "key_center_ad_closer"
+    private const val KEY_BROWSER_POPUP_SHIELD = "key_browser_popup_shield"
 
     const val DEFAULT_CUSTOM_DNS = "94.140.14.14"
     private const val ADGUARD_IP = "94.140.14.14"
@@ -222,4 +224,14 @@ object AdShieldPreferences {
         prefs(context).edit().putString(KEY_SELECTORS_URL, u).apply()
         return true
     }
+
+    /** Auto-dismiss center-screen modal and interstitial ads across apps once countdown/close button appears. */
+    fun isCenterAdCloserEnabled(context: Context) = prefs(context).getBoolean(KEY_CENTER_AD_CLOSER, true)
+    fun setCenterAdCloserEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_CENTER_AD_CLOSER, enabled).apply()
+
+    /** Aggressive browser pop-up, pop-under, and redirect shield. */
+    fun isBrowserPopupShieldEnabled(context: Context) = prefs(context).getBoolean(KEY_BROWSER_POPUP_SHIELD, true)
+    fun setBrowserPopupShieldEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_BROWSER_POPUP_SHIELD, enabled).apply()
 }

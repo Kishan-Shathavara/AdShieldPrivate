@@ -78,7 +78,13 @@ class DomainDecisionTest {
 
     @Test fun exactSeedUnderAnAllowlistedSuffixIsStillBlocked() {
         assertTrue("seed list must keep this tracker", DomainDecision.SEEDS.contains("crashlyticsreports-pa.googleapis.com"))
+        assertTrue("seed list must keep ads.google.com", DomainDecision.SEEDS.contains("ads.google.com"))
+        assertTrue("seed list must keep ad.youtube.com", DomainDecision.SEEDS.contains("ad.youtube.com"))
+        assertTrue("seed list must keep s.youtube.com", DomainDecision.SEEDS.contains("s.youtube.com"))
         assertTrue(blocked("crashlyticsreports-pa.googleapis.com", MatchSets.EMPTY))
+        assertTrue(blocked("ads.google.com", MatchSets.EMPTY))
+        assertTrue(blocked("ad.youtube.com", MatchSets.EMPTY))
+        assertTrue(blocked("s.youtube.com", MatchSets.EMPTY))
         assertFalse(blocked("play.googleapis.com", MatchSets.EMPTY))
     }
 
@@ -98,8 +104,8 @@ class DomainDecisionTest {
         assertEquals("AI-DETECTED", DomainDecision.decide("ads.example.com", MatchSets.EMPTY, true).reason)
         assertFalse(blocked("ads.example.com", MatchSets.EMPTY, h = false))
         assertFalse(blocked("adobe.com", MatchSets.EMPTY, h = true))
-        // allowlisted suffix wins over the heuristic
-        assertFalse(blocked("ads.google.com", MatchSets.EMPTY, h = true))
+        // allowlisted suffix wins over the heuristic for unseeded hosts
+        assertFalse(blocked("ads.whatsapp.net", MatchSets.EMPTY, h = true))
     }
 
     @Test fun bareTldsAreNeverTested() {

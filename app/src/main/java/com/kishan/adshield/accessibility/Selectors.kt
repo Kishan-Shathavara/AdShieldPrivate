@@ -34,9 +34,30 @@ object Selectors {
     /** Only included in the accessibility scope while the (opt-in) Facebook/Instagram feature is on. */
     val META_PACKAGES: Set<String> = setOf(FACEBOOK, FACEBOOK_LITE, INSTAGRAM)
 
+    val SYSTEM_PACKAGES: Set<String> = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.settings",
+        "com.google.android.packageinstaller",
+        "com.android.packageinstaller",
+        "com.kishan.adshield"
+    )
+
+    fun isSystemOrExcluded(pkg: String?): Boolean {
+        if (pkg == null) return true
+        if (SYSTEM_PACKAGES.contains(pkg)) return true
+        if (pkg.contains("inputmethod") || pkg.contains("keyboard")) return true
+        return false
+    }
+
     fun isMeta(pkg: String) = META_PACKAGES.contains(pkg)
-    fun isSupported(pkg: String?, metaEnabled: Boolean) =
-        pkg != null && (MEDIA_PACKAGES.contains(pkg) || (metaEnabled && META_PACKAGES.contains(pkg)))
+    fun isSupported(pkg: String?, metaEnabled: Boolean, interstitialEnabled: Boolean = false): Boolean {
+        if (pkg == null || isSystemOrExcluded(pkg)) return false
+        if (MEDIA_PACKAGES.contains(pkg)) return true
+        if (metaEnabled && META_PACKAGES.contains(pkg)) return true
+        if (interstitialEnabled) return true
+        return false
+    }
 
     fun isYouTube(pkg: String) = pkg == YOUTUBE || pkg == YOUTUBE_MUSIC
 
@@ -49,7 +70,7 @@ object Selectors {
         FACEBOOK -> "Facebook"
         FACEBOOK_LITE -> "Facebook Lite"
         INSTAGRAM -> "Instagram"
-        else -> "Media Player"
+        else -> "App"
     }
 
     data class Config(
@@ -76,7 +97,10 @@ object Selectors {
         val companionCloseTexts: List<String>,
         // Facebook / Instagram: label that marks a sponsored post (matched on visible text or content description)
         val metaAdTexts: List<String>,
-        val metaAdDescSuffixes: List<String>
+        val metaAdDescSuffixes: List<String>,
+        // Center-screen & interstitial dismiss selectors
+        val interstitialCloseIds: List<String>,
+        val interstitialCloseTexts: List<String>
     )
 
     val DEFAULT = Config(
@@ -84,12 +108,42 @@ object Selectors {
             "com.google.android.youtube:id/skip_ad_button",
             "com.google.android.youtube:id/modern_skip_ad_button",
             "com.google.android.youtube:id/countdown_skip_ad_button",
-            "com.google.android.youtube:id/skip_ad_button_container"
+            "com.google.android.youtube:id/skip_ad_button_container",
+            "com.google.android.youtube:id/skip_ad_button_text",
+            "com.google.android.youtube:id/ad_skip_button_modern",
+            "com.google.android.youtube:id/modern_skip_ad_button_text",
+            "com.google.android.youtube:id/skip_ad_renderable",
+            "com.google.android.youtube:id/ad_skip_view",
+            "com.google.android.youtube:id/ad_skip_button",
+            "com.google.android.youtube:id/skip_modern",
+            "com.google.android.apps.youtube.music:id/skip_ad_button",
+            "com.google.android.apps.youtube.music:id/ad_skip_view",
+            "com.google.android.apps.youtube.music:id/modern_skip_ad_button"
         ),
-        // Text matches are only acted on while an ad is detected - plain "Skip" exists in normal UI too.
-        skipTexts = listOf("Skip", "Skip ad", "Skip ads", "Skip advertisement"),
-        adIndicatorIds = listOf("com.google.android.youtube:id/ad_progress_text"),
-        adIndicatorTextsYoutube = listOf("Visit advertiser", "Ad 1 of", "Ad 2 of", "Ad 3 of"),
+        // Text matches are acted on when an ad is detected or the button explicitly indicates skipping.
+        skipTexts = listOf(
+            "Skip", "Skip ad", "Skip ads", "Skip advertisement", "Skip Ad", "Skip Ads",
+            "Passer l'annonce", "Passer les annonces", "Omitir anuncio", "Omitir anuncios",
+            "Überspringen", "Пропустить", "Pular anúncio", "Atla", "Lewati"
+        ),
+        adIndicatorIds = listOf(
+            "com.google.android.youtube:id/ad_progress_text",
+            "com.google.android.youtube:id/player_ad_progress_text",
+            "com.google.android.youtube:id/ad_badge",
+            "com.google.android.youtube:id/ad_countdown_text",
+            "com.google.android.youtube:id/ad_countdown",
+            "com.google.android.youtube:id/countdown_text",
+            "com.google.android.youtube:id/ad_badge_client_text",
+            "com.google.android.youtube:id/text_badge",
+            "com.google.android.youtube:id/ad_choices_container"
+        ),
+        adIndicatorTextsYoutube = listOf(
+            "Visit advertiser", "Ad 1 of", "Ad 2 of", "Ad 3 of",
+            "Ad · 1 of", "Ad · 2 of", "Ad • 1 of", "Ad • 2 of",
+            "Ad 1/", "Ad 2/", "Ad ·", "Ad •", "Sponsored", "Annonce", "Publicidad", "Werbung", "Реклама", "Anuncio",
+            "Video will play after", "Playback will begin", "Your video will play after",
+            "Visit site", "Learn more", "Install now", "Shop now"
+        ),
         adIndicatorTextsOther = listOf("Advertisement", "Commercial Break"),
         adCenterMarkers = listOf(
             "My Ad Centre", "My Ad Center", "Customise more of your ads", "Customize more of your ads",
@@ -103,17 +157,20 @@ object Selectors {
             "com.google.android.youtube:id/ad_info_button",
             "com.google.android.youtube:id/info_button",
             "com.google.android.youtube:id/about_this_ad_button",
-            "com.google.android.youtube:id/ad_choices_button"
+            "com.google.android.youtube:id/ad_choices_button",
+            "com.google.android.youtube:id/ad_choices_view",
+            "com.google.android.youtube:id/ad_choices_container",
+            "com.google.android.youtube:id/info_button_anchor",
+            "com.google.android.youtube:id/contextual_info_button",
+            "com.google.android.youtube:id/ad_progress_choices"
         ),
-        infoButtonTexts = listOf("Why this ad", "About this ad", "Ad choices"),
+        infoButtonTexts = listOf("Why this ad", "About this ad", "Ad choices", "My Ad Center", "My Ad Centre", "About advertiser"),
         closeIds = listOf(
             "com.google.android.youtube:id/close_button",
             "com.google.android.youtube:id/dismiss_button",
             "com.google.android.youtube:id/cancel_button"
         ),
         closeTexts = listOf("Close", "Dismiss", "Done"),
-        // BEST-EFFORT defaults - YouTube renames view ids between releases. Turn on "Selector discovery"
-        // in Settings and publish a selectors.json if these stop matching.
         shortsContainerIds = listOf(
             "com.google.android.youtube:id/reel_recycler",
             "com.google.android.youtube:id/reel_player_page_container"
@@ -122,9 +179,16 @@ object Selectors {
         shortsAdTexts = listOf("Sponsored"),
         companionCloseIds = listOf("com.google.android.youtube:id/companion_ad_close_button"),
         companionCloseTexts = listOf("Close ad", "Dismiss ad", "Hide this ad", "Close advertisement"),
-        // BEST-EFFORT and unverified against current Meta app builds (their UI is heavily obfuscated).
         metaAdTexts = listOf("Sponsored"),
-        metaAdDescSuffixes = listOf(", Sponsored", " · Sponsored", " - Sponsored")
+        metaAdDescSuffixes = listOf(", Sponsored", " · Sponsored", " - Sponsored"),
+        interstitialCloseIds = listOf(
+            "com.google.android.gms:id/close_button",
+            "close_button", "btn_close", "dismiss_button", "ad_close", "interstitial_close",
+            "tt_video_ad_close", "mbridge_interstitial_close", "al_interstitial_close",
+            "anythink_myoffer_btn_close_id", "ia_iv_close_button", "ksad_interstitial_close",
+            "com.google.android.youtube:id/interstitial_close_button"
+        ),
+        interstitialCloseTexts = listOf("✕", "X", "×", "Close", "Dismiss", "No thanks", "Skip", "Close ad", "Close Ad")
     )
 
     @Volatile
@@ -165,7 +229,9 @@ object Selectors {
             companionCloseIds = list("companionCloseIds", base.companionCloseIds),
             companionCloseTexts = list("companionCloseTexts", base.companionCloseTexts),
             metaAdTexts = list("metaAdTexts", base.metaAdTexts),
-            metaAdDescSuffixes = list("metaAdDescSuffixes", base.metaAdDescSuffixes)
+            metaAdDescSuffixes = list("metaAdDescSuffixes", base.metaAdDescSuffixes),
+            interstitialCloseIds = list("interstitialCloseIds", base.interstitialCloseIds),
+            interstitialCloseTexts = list("interstitialCloseTexts", base.interstitialCloseTexts)
         )
     } catch (e: Exception) {
         null

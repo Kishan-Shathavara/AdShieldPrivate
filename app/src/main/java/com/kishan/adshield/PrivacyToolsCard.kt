@@ -83,6 +83,8 @@ fun PrivacyToolsCard() {
     var retention by remember { mutableIntStateOf(AdShieldPreferences.getLogRetentionDays(context)) }
     var shortsSkip by remember { mutableStateOf(AdShieldPreferences.isYtShortsSkipEnabled(context)) }
     var companionClose by remember { mutableStateOf(AdShieldPreferences.isYtCompanionCloseEnabled(context)) }
+    var centerAdCloser by remember { mutableStateOf(AdShieldPreferences.isCenterAdCloserEnabled(context)) }
+    var browserPopupShield by remember { mutableStateOf(AdShieldPreferences.isBrowserPopupShieldEnabled(context)) }
     var metaSkip by remember { mutableStateOf(AdShieldPreferences.isMetaSkipEnabled(context)) }
     var selectorDump by remember { mutableStateOf(AdShieldPreferences.isSelectorDumpEnabled(context)) }
     var selectorsUrl by remember { mutableStateOf(AdShieldPreferences.getSelectorsUrl(context)) }
@@ -143,8 +145,20 @@ fun PrivacyToolsCard() {
                 Divider()
             }
 
-            Text("Ad skipper extras", fontWeight = FontWeight.Bold, color = Strong)
+            Text("Ad skipper & protection extras", fontWeight = FontWeight.Bold, color = Strong)
             Spacer(Modifier.height(8.dp))
+            ToggleRow(
+                "Auto-dismiss center-screen & interstitial ads",
+                "Automatically detects and dismisses full-screen interstitial and center-screen ad dialogs across apps and games once their skip or close timer expires.",
+                centerAdCloser
+            ) { centerAdCloser = it; AdShieldPreferences.setCenterAdCloserEnabled(context, it) }
+            Spacer(Modifier.height(10.dp))
+            ToggleRow(
+                "Browser pop-up & redirect shield",
+                "Blocks intrusive mobile pop-under networks, clickjacking redirects, and ad tabs across web browsers at the DNS and script filter level.",
+                browserPopupShield
+            ) { browserPopupShield = it; AdShieldPreferences.setBrowserPopupShieldEnabled(context, it) }
+            Spacer(Modifier.height(10.dp))
             ToggleRow(
                 "Auto-swipe Shorts ads",
                 "Swipes to the next Short when a sponsored Short is on screen (limited to 8 swipes per minute as a safety valve).",

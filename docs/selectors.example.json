@@ -34,5 +34,14 @@
   ],
   "metaAdDescSuffixes": [
     ", Sponsored"
+  ],
+  "interstitialCloseIds": [
+    "close_button",
+    "dismiss_button"
+  ],
+  "interstitialCloseTexts": [
+    "✕",
+    "Close",
+    "Dismiss"
   ]
 }

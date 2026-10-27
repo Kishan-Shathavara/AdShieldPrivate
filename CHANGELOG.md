@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.4.0 - Comprehensive Ad-Blocking Fixes (YouTube Pre/Mid-Roll, Pop-ups & Center-Screen Ads)
+- **YouTube Pre-roll & Mid-roll Ads:**
+  - Expanded `Selectors.kt` with modern YouTube skip button IDs (`skip_ad_button_text`, `ad_skip_button_modern`, `modern_skip_ad_button_text`, `skip_ad_renderable`, `ad_skip_view`, `ad_skip_button`, `skip_modern`).
+  - Multi-language skip support ("Passer l'annonce", "Omitir anuncio", "Überspringen", "Пропустить", "Pular anúncio", "Atla", "Lewati") with prefix/contains matching for countdown badges.
+  - Enhanced ad detection in `isAdPlaying` to identify modern ad countdown formats, ad badges, and multi-language sponsored indicators ("Ad · 1 of 2", "Sponsored", "Ad •", countdown timestamps), preventing pre-roll and mid-roll ads from bypassing auto-mute or skip logic.
+  - Upgraded `clickNode` traversal to depth 5 and added direct child button inspection to reliably trigger clicks on nested containers like `ModernSkipAdButton`.
+  - Added dedicated YouTube and video ad endpoints to `SEED_DOMAINS` (`ads.google.com`, `ad.youtube.com`, `ads.youtube.com`, `s.youtube.com`, `video-stats.l.google.com`, `stats.g.doubleclick.net`, `pubads.g.doubleclick.net`, `securepubads.g.doubleclick.net`, etc.).
+- **Browser Pop-up & Redirect Shield:**
+  - Fixed adblock rule parser in `HostsParser.kt`: rules containing option modifiers like `||domain.com$popup`, `||domain.com^$all`, and `||domain.com$third-party` now cleanly extract and validate the domain name, unlocking thousands of previously dropped rules from `popupads.txt`.
+  - Added over 30 pervasive mobile pop-up, pop-under, redirect, push-ad, and clickjacking networks to `SEED_DOMAINS` and `AdHeuristic.kt` (`trafficjunky`, `tsyndicate`, `adxad`, `trafficfactory`, `admaven`, `richpush`, `richads`, `rollerads`, `evadav`, `clickadilla`, `galaksion`, `ezmob`, `trafficstars`, `onclickalgo`, `deloplen`, `alwingulla`, `gloaphoo`, `realsrv`, `zeroredirect`, `rtmark`, etc.).
+  - Added UI toggle in `PrivacyToolsCard.kt` for "Browser pop-up & redirect shield".
+- **Center-Screen & Interstitial Ad Closer:**
+  - Added universal interstitial and center-screen ad auto-dismissal to `YouTubeAdSkipService.kt` and `Selectors.kt`.
+  - Automatically identifies modal interstitial close buttons (`close_button`, `btn_close`, `dismiss_button`, `interstitial_close`, `com.google.android.gms:id/close_button`, `tt_video_ad_close`, `mbridge_interstitial_close`, etc.) and dismiss symbols ("✕", "X", "×", "Close", "Dismiss", "Skip") in upper/bottom dismiss zones across third-party apps and games.
+  - Added `SEED_DOMAINS` coverage for in-app interstitial mediation SDKs (`startappservice.com`, `inner-active.mobi`, `soma.smaato.net`, `pubnative.net`, `ogury.io`, `tapjoy.com`, `kidoz.net`, `casalemedia.com`, `smartyads.com`, `fyber.com`).
+  - Added new toggle in `PrivacyToolsCard.kt` ("Auto-dismiss center-screen & interstitial ads") with full export/import support in `SettingsBackup.kt`.
+  - Strict security boundaries: system UI (`com.android.systemui`), settings, package installer, input methods, and user-bypassed/banking apps are strictly excluded from accessibility inspection.
+- **QA / Test Suite:**
+  - Added `SelectorsTest.kt` with unit tests for modern selectors, flag evaluation, JSON remote selector parsing, and system package exclusion.
+  - Updated `DomainDecisionTest.kt` and `ListLogicTest.kt` to cover adblock `$popup` parsing, new seed precedence, and updated heuristic regex.
+  - Added `org.json:json` test dependency for robust JVM unit testing. Total test suite expanded to 32 tests (100% passing).
+
 ## 3.3.1 - QA / QC pass
 - **Stability:** background coroutines (VPN, accessibility, blocklist) now have an exception handler, so an unexpected error is logged instead of crashing the app; blocklist init and DNS forwarding are guarded.
 - **Blocking logic:** your own rules now always override built-in lists (a block on `youtube.com` was being overridden by built-in `m.youtube.com` / `www.youtube.com` entries). Logic extracted into a pure, unit-tested `DomainDecision` (13 precedence tests).
