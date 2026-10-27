@@ -173,7 +173,7 @@ class AdBlockVpnService : VpnService() {
         val b = NotificationCompat.Builder(this, if (quiet) CHANNEL_ID_QUIET else CHANNEL_ID)
             .setContentTitle(if (paused) "AdShield paused" else "AdShield AI Firewall Active")
             .setContentText(contentText)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_stat_adshield)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/playstore_icon.jpg" width="128" height="128" alt="AdShield Private Logo" />
+</p>
+
 # AdShield Private
 
 A personal, no-telemetry Android ad blocker:

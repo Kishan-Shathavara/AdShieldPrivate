@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -220,20 +221,17 @@ fun AdShieldApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF00E5FF), Color(0xFF8B5CF6))
-                                    )
-                                ),
+                                .background(Color(0xFF070E20))
+                                .border(1.dp, Color(0xFF1B3252), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Default.Shield,
-                                contentDescription = null,
-                                tint = Color(0xFF04060B),
-                                modifier = Modifier.size(22.dp)
+                                painter = painterResource(R.drawable.ic_adshield_logo),
+                                contentDescription = "AdShield Logo",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(30.dp)
                             )
                         }
 
@@ -263,7 +261,7 @@ fun AdShieldApp() {
                                     border = BorderStroke(1.dp, Color(0xFF1B3857))
                                 ) {
                                     Text(
-                                        "v2.3",
+                                        "v3.4",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF80F0FF),
@@ -2055,9 +2053,9 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
         }
         item { PrivacyToolsCard() }
 
-        // SECTION 5: QUICK SETTINGS TILE & AUDIT
+        // SECTION 5: APP IDENTITY, ABOUT & AUDIT
         item {
-            Text("// SYSTEM INTEGRATION & SECURITY AUDIT", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))
+            Text("// ABOUT & SYSTEM AUDIT", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))
         }
 
         item {
@@ -2067,9 +2065,40 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                 border = BorderStroke(1.dp, Color(0xFF19253B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF070E20))
+                                .border(1.dp, Color(0xFF00E5FF).copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_adshield_logo),
+                                contentDescription = "AdShield Logo",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("ADSHIELD", fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 1.sp, color = Color(0xFFF1F5F9))
+                                Spacer(Modifier.width(6.dp))
+                                Text("PRIVATE", fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.8.sp, color = Color(0xFF00E5FF))
+                            }
+                            Text("A personal, no-telemetry Android ad blocker", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF19253B)))
+
                     Text("SECURITY AUDIT & COMPLIANCE SUMMARY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color(0xFF00E676))
-                    Text("• App Release: v2.3.0 Material 3 Industrial Edition", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
+                    Text("• App Release: v3.4.0 Material 3 Industrial Edition", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
                     Text("• Target Platform: Android 10+ Compatible (API 29–34+)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• Google Play Protect: 100% Compliant (Zero PHA flags, zero remote execution)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• Network Interception: Dual-Stack IPv4 (10.111.222.1) + IPv6 Loopback", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))

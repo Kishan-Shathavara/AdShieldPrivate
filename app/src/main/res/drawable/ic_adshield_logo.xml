@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ambient Cyber Glow Base -->
+    <path
+        android:fillColor="#060C1B"
+        android:pathData="M54,12 L92,28 C92,69 77,87 54,99 C31,87 16,69 16,28 Z" />
+
+    <!-- Outer Neon Cyan Defense Perimeter -->
+    <path
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="2.6"
+        android:strokeAlpha="0.95"
+        android:strokeLineJoin="round"
+        android:pathData="M54,23 L78,32 C78,57 68,73 54,85 C40,73 30,57 30,32 Z" />
+
+    <!-- Left Armor Facet (Deep Midnight Navy) -->
+    <path
+        android:fillColor="#0C1834"
+        android:pathData="M54,25 L32,33 C32,55 42,69 54,82 Z" />
+
+    <!-- Right Armor Facet (Royal Cobalt Steel) -->
+    <path
+        android:fillColor="#142954"
+        android:pathData="M54,25 L76,33 C76,55 66,69 54,82 Z" />
+
+    <!-- Central Precision Axis Glint -->
+    <path
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="0.8"
+        android:strokeAlpha="0.4"
+        android:pathData="M54,25 L54,82" />
+
+    <!-- Inner Shield Armor Inset -->
+    <path
+        android:fillColor="#070E20"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="1.2"
+        android:strokeAlpha="0.3"
+        android:pathData="M54,32 L70,39 C70,54 62,65 54,73 C46,65 38,54 38,39 Z" />
+
+    <!-- Core Ad-Block Verification Deflector (Emerald Mint Checkmark) -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M49,62 L38,51 L42,47 L49,54 L65,38 L69,42 Z" />
+
+    <!-- Deflector Crystal Light Overlay -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.22"
+        android:pathData="M49,62 L38,51 L42,47 L49,54 L65,38 L69,42 Z" />
+
+    <!-- Upper Defense Wave Glint -->
+    <path
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.75"
+        android:pathData="M46,38 L54,34 L62,38" />
+</vector>
