@@ -17,10 +17,25 @@
   - Added `SEED_DOMAINS` coverage for in-app interstitial mediation SDKs (`startappservice.com`, `inner-active.mobi`, `soma.smaato.net`, `pubnative.net`, `ogury.io`, `tapjoy.com`, `kidoz.net`, `casalemedia.com`, `smartyads.com`, `fyber.com`).
   - Added new toggle in `PrivacyToolsCard.kt` ("Auto-dismiss center-screen & interstitial ads") with full export/import support in `SettingsBackup.kt`.
   - Strict security boundaries: system UI (`com.android.systemui`), settings, package installer, input methods, and user-bypassed/banking apps are strictly excluded from accessibility inspection.
+- **Auto-Closing Browser Pop-up & Redirect Shield Engine:**
+  - Implemented `com.kishan.adshield.browser` subsystem providing end-to-end multi-window pop-up interception and automatic tab closure upon ad detection.
+  - `ProtectedWebSettings`: Configures hardened `WebView` settings enforcing `setSupportMultipleWindows(true)`, `javaScriptCanOpenWindowsAutomatically = false`, and HTTPS mixed-content blocks.
+  - `TabManager`: Manages provisional background tabs with a 3.5-second ghost tab watchdog timer, preventing hanging `about:blank` pop-ups and enforcing leak-free teardown (`stopLoading()` -> `removeView()` -> `clearHistory()` -> `loadUrl("about:blank")` -> `destroy()`).
+  - `ShieldWebChromeClient` & `ShieldWebViewClient`: Intercepts `onCreateWindow` transport messages, tracks multi-hop redirect chains, and immediately calls `closeTab()` if a newly opened tab targets an ad network. Halts same-window redirect hijacking without disrupting active browsing. Sinkholes secondary ad/tracker subresources in `shouldInterceptRequest`.
+  - Added interactive `WebShieldActivity` browser sandbox and pop-up tester with real-time animated HUD pill notifications when ads are auto-closed.
+- **System-Wide Link Guardian & Phishing Shield:**
+  - Implemented `com.kishan.adshield.security` package featuring `LinkGuardianActivity`: a system-wide Intent proxy capturing external `http`/`https` VIEW intents across all Android applications (SMS, WhatsApp, Telegram, email, social feeds).
+  - `PhishingHeuristic`: Engine for detecting IDN homograph spoofing (Punycode `xn--` mixed Cyrillic/Greek lookalike glyphs), brand typosquatting via Levenshtein distance against 16 protected high-value targets (`paypal`, `google`, `apple`, `binance`, `chase`, `wellsfargo`, etc.), raw IP credential endpoints, and high-abuse TLDs combined with sensitive auth tokens.
+  - `ThreatClassifier`: Staged multi-tier evaluation pipeline orchestrating LRU cached verdicts, local threat blocklists (`BlocklistManager`), and zero-telemetry heuristics.
+  - `QuarantineActivity`: High-impact warning screen alerting the user with threat taxonomy, risk score gauge, safe `"Return to Safety"` abort action, an isolated sandbox launch button, and a 3-second countdown gated bypass.
+  - `SecurityNotifier`: High-priority Android notification channel (`CHANNEL_THREATS`) with instant alerts and audit logging to Room database (`dns_logs`).
+  - Added preference toggle (`KEY_LINK_GUARDIAN_ENABLED`) and Default Link Interceptor role setup button in `PrivacyToolsCard.kt`.
 - **QA / Test Suite:**
+  - Added `PhishingThreatDetectionTest.kt` with unit tests for IDN homograph spoofing, Levenshtein typosquatting, brand impersonation, raw IP auth endpoints, high-risk TLDs, and legitimate brand immunity.
+  - Added `RedirectShieldLogicTest.kt` with unit tests for known pop-up networks, dynamic heuristic redirect patterns, multi-hop redirect chains, and subresource vs main-frame tab action discrimination.
   - Added `SelectorsTest.kt` with unit tests for modern selectors, flag evaluation, JSON remote selector parsing, and system package exclusion.
   - Updated `DomainDecisionTest.kt` and `ListLogicTest.kt` to cover adblock `$popup` parsing, new seed precedence, and updated heuristic regex.
-  - Added `org.json:json` test dependency for robust JVM unit testing. Total test suite expanded to 32 tests (100% passing).
+  - Total test suite expanded to 44 release unit tests (100% passing).
 
 ## 3.3.1 - QA / QC pass
 - **Stability:** background coroutines (VPN, accessibility, blocklist) now have an exception handler, so an unexpected error is logged instead of crashing the app; blocklist init and DNS forwarding are guarded.

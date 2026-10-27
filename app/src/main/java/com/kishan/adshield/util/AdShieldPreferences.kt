@@ -29,6 +29,7 @@ object AdShieldPreferences {
     private const val KEY_PRESETS_VERSION = "key_presets_version"
     private const val KEY_CENTER_AD_CLOSER = "key_center_ad_closer"
     private const val KEY_BROWSER_POPUP_SHIELD = "key_browser_popup_shield"
+    private const val KEY_LINK_GUARDIAN = "key_link_guardian_enabled"
 
     const val DEFAULT_CUSTOM_DNS = "94.140.14.14"
     private const val ADGUARD_IP = "94.140.14.14"
@@ -234,4 +235,9 @@ object AdShieldPreferences {
     fun isBrowserPopupShieldEnabled(context: Context) = prefs(context).getBoolean(KEY_BROWSER_POPUP_SHIELD, true)
     fun setBrowserPopupShieldEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_BROWSER_POPUP_SHIELD, enabled).apply()
+
+    /** Link Guardian & Phishing Interceptor. */
+    fun isLinkGuardianEnabled(context: Context) = prefs(context).getBoolean(KEY_LINK_GUARDIAN, true)
+    fun setLinkGuardianEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_LINK_GUARDIAN, enabled).apply()
 }

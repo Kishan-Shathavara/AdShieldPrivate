@@ -85,6 +85,7 @@ fun PrivacyToolsCard() {
     var companionClose by remember { mutableStateOf(AdShieldPreferences.isYtCompanionCloseEnabled(context)) }
     var centerAdCloser by remember { mutableStateOf(AdShieldPreferences.isCenterAdCloserEnabled(context)) }
     var browserPopupShield by remember { mutableStateOf(AdShieldPreferences.isBrowserPopupShieldEnabled(context)) }
+    var linkGuardian by remember { mutableStateOf(AdShieldPreferences.isLinkGuardianEnabled(context)) }
     var metaSkip by remember { mutableStateOf(AdShieldPreferences.isMetaSkipEnabled(context)) }
     var selectorDump by remember { mutableStateOf(AdShieldPreferences.isSelectorDumpEnabled(context)) }
     var selectorsUrl by remember { mutableStateOf(AdShieldPreferences.getSelectorsUrl(context)) }
@@ -158,6 +159,57 @@ fun PrivacyToolsCard() {
                 "Blocks intrusive mobile pop-under networks, clickjacking redirects, and ad tabs across web browsers at the DNS and script filter level.",
                 browserPopupShield
             ) { browserPopupShield = it; AdShieldPreferences.setBrowserPopupShieldEnabled(context, it) }
+
+            if (browserPopupShield) {
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(context, com.kishan.adshield.browser.WebShieldActivity::class.java)
+                        context.startActivity(intent)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
+                    border = BorderStroke(1.dp, Color(0xFF1E3250))
+                ) {
+                    Text("Launch Web Shield Sandbox & Pop-up Tester", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            ToggleRow(
+                "Link Guardian & Phishing Shield",
+                "Intercepts link clicks system-wide from any app (SMS, WhatsApp, emails) to detect and quarantine phishing, typosquatting, and malware links before opening.",
+                linkGuardian
+            ) { linkGuardian = it; AdShieldPreferences.setLinkGuardianEnabled(context, it) }
+
+            if (linkGuardian) {
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val roleManager = context.getSystemService(android.app.role.RoleManager::class.java)
+                                if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER) == true) {
+                                    val intent = roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER)
+                                    context.startActivity(intent)
+                                } else {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                                }
+                            } else {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                            }
+                        } catch (_: Exception) {
+                            try { context.startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {}
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E676)),
+                    border = BorderStroke(1.dp, Color(0xFF1B432E))
+                ) {
+                    Text("Set AdShield as Default Link Interceptor", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Spacer(Modifier.height(10.dp))
             ToggleRow(
                 "Auto-swipe Shorts ads",

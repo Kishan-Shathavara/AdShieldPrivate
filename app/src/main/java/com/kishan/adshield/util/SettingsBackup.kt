@@ -56,6 +56,7 @@ object SettingsBackup {
         p.put("ytCompanionClose", AdShieldPreferences.isYtCompanionCloseEnabled(context))
         p.put("centerAdCloser", AdShieldPreferences.isCenterAdCloserEnabled(context))
         p.put("browserPopupShield", AdShieldPreferences.isBrowserPopupShieldEnabled(context))
+        p.put("linkGuardian", AdShieldPreferences.isLinkGuardianEnabled(context))
         p.put("metaSkip", AdShieldPreferences.isMetaSkipEnabled(context))
         p.put("bypassedApps", JSONArray(AdShieldPreferences.getBypassedApps(context).toList()))
         root.put("settings", p)
@@ -105,6 +106,7 @@ object SettingsBackup {
             if (p.has("ytCompanionClose")) AdShieldPreferences.setYtCompanionCloseEnabled(context, p.optBoolean("ytCompanionClose"))
             if (p.has("centerAdCloser")) AdShieldPreferences.setCenterAdCloserEnabled(context, p.optBoolean("centerAdCloser"))
             if (p.has("browserPopupShield")) AdShieldPreferences.setBrowserPopupShieldEnabled(context, p.optBoolean("browserPopupShield"))
+            if (p.has("linkGuardian")) AdShieldPreferences.setLinkGuardianEnabled(context, p.optBoolean("linkGuardian"))
             if (p.has("metaSkip")) AdShieldPreferences.setMetaSkipEnabled(context, p.optBoolean("metaSkip"))
             if (p.has("selectorsUrl")) AdShieldPreferences.setSelectorsUrl(context, p.optString("selectorsUrl"))
             p.optJSONArray("bypassedApps")?.let { a ->
