@@ -50,11 +50,7 @@ class BootReceiver : BroadcastReceiver() {
                     this.action = AdBlockVpnService.ACTION_START
                 }
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        context.startForegroundService(vpnIntent)
-                    } else {
-                        context.startService(vpnIntent)
-                    }
+                    context.startForegroundService(vpnIntent)
                     Log.i(TAG, "AdShield VPN service successfully launched on boot.")
                 } catch (e: Exception) {
                     Log.e(TAG, "startForegroundService failed on boot, attempting startService fallback", e)

@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package com.kishan.adshield
 
 import android.content.ClipData
@@ -31,6 +29,7 @@ import com.kishan.adshield.accessibility.AccessibilityToggler
 import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.BlocklistManager
 import com.kishan.adshield.data.OemLists
+import com.kishan.adshield.ui.theme.AdShieldColors
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.SettingsBackup
 import com.kishan.adshield.vpn.AdBlockVpnService
@@ -38,9 +37,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Muted = Color(0xFF94A3B8)
-private val Strong = Color(0xFFF1F5F9)
-private val Accent = Color(0xFF00E5FF)
+private val Muted = AdShieldColors.TextMuted
+private val Strong = AdShieldColors.TextPrimary
+private val Accent = AdShieldColors.Cyan
 
 @Composable
 private fun ToggleRow(title: String, desc: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
@@ -58,7 +57,7 @@ private fun ToggleRow(title: String, desc: String, checked: Boolean, onChecked: 
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF030712), checkedTrackColor = Accent)
+            colors = SwitchDefaults.colors(checkedThumbColor = AdShieldColors.OnCyan, checkedTrackColor = Accent)
         )
     }
 }
@@ -66,7 +65,7 @@ private fun ToggleRow(title: String, desc: String, checked: Boolean, onChecked: 
 @Composable
 private fun Divider() {
     Spacer(Modifier.height(12.dp))
-    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF19253B)))
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(AdShieldColors.Divider))
     Spacer(Modifier.height(12.dp))
 }
 
@@ -149,8 +148,8 @@ fun PrivacyToolsCard() {
             Text("Ad skipper & protection extras", fontWeight = FontWeight.Bold, color = Strong)
             Spacer(Modifier.height(8.dp))
             ToggleRow(
-                "Auto-dismiss center-screen & interstitial ads",
-                "Automatically detects and dismisses full-screen interstitial and center-screen ad dialogs across apps and games once their skip or close timer expires.",
+                "Auto-dismiss center-screen & interstitial ads (opt-in)",
+                "Automatically detects and dismisses full-screen interstitial and center-screen ad dialogs across apps and games once their skip or close timer expires. Warning: expands accessibility scope beyond media apps (system and bypassed apps remain excluded).",
                 centerAdCloser
             ) { centerAdCloser = it; AdShieldPreferences.setCenterAdCloserEnabled(context, it) }
             Spacer(Modifier.height(10.dp))
@@ -187,14 +186,10 @@ fun PrivacyToolsCard() {
                 OutlinedButton(
                     onClick = {
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                val roleManager = context.getSystemService(android.app.role.RoleManager::class.java)
-                                if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER) == true) {
-                                    val intent = roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER)
-                                    context.startActivity(intent)
-                                } else {
-                                    context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-                                }
+                            val roleManager = context.getSystemService(android.app.role.RoleManager::class.java)
+                            if (roleManager?.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER) == true) {
+                                val intent = roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER)
+                                context.startActivity(intent)
                             } else {
                                 context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
                             }

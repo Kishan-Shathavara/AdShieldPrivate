@@ -2,6 +2,7 @@ package com.kishan.adshield.browser
 
 import android.annotation.SuppressLint
 import android.os.Build
+import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
 
@@ -13,14 +14,15 @@ import android.webkit.WebView
  * 2. Prohibit arbitrary JavaScript from opening pop-up windows without explicit user gesture.
  * 3. Enforce strict HTTPS/mixed-content policies.
  * 4. Disable local file access vectors to prevent path-traversal attacks.
+ * 5. In [sandboxMode], disable JS, DOM/DB storage, caching, and third-party cookies for inspecting quarantined links.
  */
 object ProtectedWebSettings {
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun configure(webView: WebView) {
+    fun configure(webView: WebView, sandboxMode: Boolean = false) {
         webView.settings.apply {
-            // Enable JavaScript for modern web application functionality
-            javaScriptEnabled = true
+            // In strict sandbox mode (quarantined link inspection), disable scripting and persistent storage.
+            javaScriptEnabled = !sandboxMode
 
             // Multi-window support: Required for intercepting target="_blank" and window.open()
             setSupportMultipleWindows(true)
@@ -29,9 +31,8 @@ object ProtectedWebSettings {
             javaScriptCanOpenWindowsAutomatically = false
 
             // Storage & Caching
-            domStorageEnabled = true
-            databaseEnabled = true
-            cacheMode = WebSettings.LOAD_DEFAULT
+            domStorageEnabled = !sandboxMode
+            cacheMode = if (sandboxMode) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
 
             // Security Hardening
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -45,10 +46,14 @@ object ProtectedWebSettings {
             builtInZoomControls = true
             displayZoomControls = false
 
-            // Safe Browsing (API 26+)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                safeBrowsingEnabled = true
-            }
+            // Safe Browsing (always available since minSdk is 29)
+            safeBrowsingEnabled = true
         }
+        try {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptThirdPartyCookies(webView, false)
+            // Restore acceptCookie when leaving sandboxMode (CookieManager is process-global).
+            cm.setAcceptCookie(!sandboxMode)
+        } catch (_: Exception) {}
     }
 }

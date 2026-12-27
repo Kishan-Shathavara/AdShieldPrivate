@@ -31,27 +31,11 @@ class ShieldWebChromeClient(
         if (resultMsg == null) return false
         Log.d(TAG, "onCreateWindow requested from tab $currentTabId (userGesture=$isUserGesture, isDialog=$isDialog)")
 
-        // 1. Allocate a provisional background tab
+        // 1. Allocate a provisional background tab (TabListener.onTabCreated wires clients with all activity callbacks)
         val provisionalTab = tabManager.createProvisionalTab(parentTabId = currentTabId)
-
-        // 2. Wire up clients to the provisional WebView so all subsequent navigations are guarded
         val newWebView = provisionalTab.webView
-        newWebView.webChromeClient = ShieldWebChromeClient(
-            context = context,
-            currentTabId = provisionalTab.id,
-            tabManager = tabManager,
-            onTitleChanged = onTitleChanged,
-            onProgressChanged = onProgressChanged
-        )
 
-        newWebView.webViewClient = ShieldWebViewClient(
-            context = context,
-            tabId = provisionalTab.id,
-            tabManager = tabManager,
-            isProvisional = true
-        )
-
-        // 3. Transport the window request into the newly created WebView
+        // 2. Transport the window request into the newly created WebView
         val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
         transport.webView = newWebView
         resultMsg.sendToTarget()

@@ -91,24 +91,38 @@ object AdShieldPreferences {
         return true
     }
 
-    /** Accepts an IPv4/IPv6 literal (no DNS lookup is ever performed) or an https:// DoH endpoint. */
+    /** Accepts an IPv4/IPv6 literal (no DNS lookup is ever performed) or a valid https:// DoH endpoint. */
     fun isValidCustomDns(v: String): Boolean {
-        if (v.startsWith("https://")) return v.length > 12 && !v.contains(' ')
+        if (v.startsWith("https://")) return isValidHttpsUrl(v)
         return isIpLiteral(v)
+    }
+
+    /** Validates that [u] is a syntactically valid https:// URL with a host and no whitespace/control chars. */
+    fun isValidHttpsUrl(u: String): Boolean {
+        if (u.length <= 10 || !u.startsWith("https://")) return false
+        if (u.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }) return false
+        return try {
+            val uri = java.net.URI(u)
+            uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun isIpLiteral(v: String): Boolean {
         val ipv4 = Regex("^(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$")
         if (ipv4.matches(v)) return true
         if (v.contains(':') && v.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }) {
-            return try { InetAddress.getByName(v) != null } catch (_: Exception) { false } // literal: no lookup
+            return try { InetAddress.getByName(v); true } catch (_: Exception) { false } // literal: no lookup
         }
         return false
     }
 
     fun isHeuristicAiEnabled(context: Context) = prefs(context).getBoolean(KEY_HEURISTIC_AI, true)
-    fun setHeuristicAiEnabled(context: Context, enabled: Boolean) =
+    fun setHeuristicAiEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_HEURISTIC_AI, enabled).apply()
+        try { com.kishan.adshield.security.ThreatClassifier.clearCache() } catch (_: Throwable) {}
+    }
 
     fun isYtAutoMuteEnabled(context: Context) = prefs(context).getBoolean(KEY_YT_AUTO_MUTE, false)
     fun setYtAutoMuteEnabled(context: Context, enabled: Boolean) =
@@ -221,13 +235,13 @@ object AdShieldPreferences {
     fun getSelectorsUrl(context: Context): String = prefs(context).getString(KEY_SELECTORS_URL, "") ?: ""
     fun setSelectorsUrl(context: Context, url: String): Boolean {
         val u = url.trim()
-        if (u.isNotEmpty() && !u.startsWith("https://")) return false
+        if (u.isNotEmpty() && !isValidHttpsUrl(u)) return false
         prefs(context).edit().putString(KEY_SELECTORS_URL, u).apply()
         return true
     }
 
-    /** Auto-dismiss center-screen modal and interstitial ads across apps once countdown/close button appears. */
-    fun isCenterAdCloserEnabled(context: Context) = prefs(context).getBoolean(KEY_CENTER_AD_CLOSER, true)
+    /** Auto-dismiss center-screen modal and interstitial ads across apps once countdown/close button appears. Opt-in (expands accessibility scope). */
+    fun isCenterAdCloserEnabled(context: Context) = prefs(context).getBoolean(KEY_CENTER_AD_CLOSER, false)
     fun setCenterAdCloserEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_CENTER_AD_CLOSER, enabled).apply()
 

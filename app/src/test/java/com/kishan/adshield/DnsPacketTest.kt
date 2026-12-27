@@ -107,4 +107,30 @@ class DnsPacketTest {
         assertNull(DnsCache.get("bad.com", 1))
         assertNull(DnsCache.get("good.com", 28))
     }
+
+    @Test fun cacheTracksHitRateAndEvictsLeastRecentlyUsed() {
+        DnsCache.clear()
+        assertEquals(0L, DnsCache.hits())
+        assertEquals(0L, DnsCache.misses())
+        assertEquals(0, DnsCache.hitRatePercent())
+
+        DnsCache.put("hot.example.com", 1, aResponse("hot.example.com", 300))
+        // 1 hit + 1 miss -> 50% hit rate
+        assertNotNull(DnsCache.get("hot.example.com", 1))
+        assertNull(DnsCache.get("missing.example.com", 1))
+        assertEquals(1L, DnsCache.hits())
+        assertEquals(1L, DnsCache.misses())
+        assertEquals(50, DnsCache.hitRatePercent())
+
+        // Fill cache past MAX_ENTRIES (3000) while refreshing "hot.example.com"
+        for (i in 0 until 2999) {
+            DnsCache.put("cold-$i.example.com", 1, aResponse("cold-$i.example.com", 300))
+        }
+        Thread.sleep(5)
+        assertNotNull(DnsCache.get("hot.example.com", 1))
+        // Trigger eviction
+        DnsCache.put("overflow.example.com", 1, aResponse("overflow.example.com", 300))
+        assertNotNull("hot entry should survive LRU eviction", DnsCache.get("hot.example.com", 1))
+        assertTrue("cache size should shrink after eviction", DnsCache.size() < 3000)
+    }
 }

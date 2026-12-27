@@ -98,4 +98,45 @@ class PhishingThreatDetectionTest {
         assertEquals(2, PhishingHeuristic.levenshteinDistance("binance", "b1nanc3"))
         assertEquals(7, PhishingHeuristic.levenshteinDistance("paypal", "paypalservice"))
     }
+
+    @Test
+    fun testCommonDictionaryWordsAreNotFlaggedAsTyposquats() {
+        val benignUrls = listOf(
+            "https://maple.com",
+            "https://ample.com",
+            "https://apply.com",
+            "https://apples.com",
+            "https://chaser.com",
+            "https://chases.com"
+        )
+        for (url in benignUrls) {
+            val verdict = PhishingHeuristic.analyze(url)
+            assertFalse("Benign domain $url should not be flagged (got ${verdict.threatType})", verdict.isSuspicious)
+        }
+    }
+
+    @Test
+    fun testUserinfoSpoofingAndIpv6AuthAreFlagged() {
+        val userinfoSpoof = PhishingHeuristic.analyze("https://google.com@paypa1.com/login")
+        assertTrue("Userinfo spoof must be flagged", userinfoSpoof.isSuspicious)
+
+        val ipv6Auth = PhishingHeuristic.analyze("http://[::1]/login/verify")
+        assertTrue("Raw IPv6 auth URL must be flagged", ipv6Auth.isSuspicious)
+        assertEquals("IP-Based Phishing", ipv6Auth.threatType)
+    }
+
+    @Test
+    fun testHttpBoundedReadAndHttpsValidation() {
+        val buf = okio.Buffer().writeUtf8("0123456789")
+        assertEquals("0123456789", com.kishan.adshield.util.Http.readBoundedBytes(buf, 10)?.toString(Charsets.UTF_8))
+
+        val tooBig = okio.Buffer().writeUtf8("0123456789X")
+        assertNull(com.kishan.adshield.util.Http.readBoundedBytes(tooBig, 10))
+
+        assertTrue(com.kishan.adshield.util.AdShieldPreferences.isValidHttpsUrl("https://dns.google/dns-query"))
+        assertFalse(com.kishan.adshield.util.AdShieldPreferences.isValidHttpsUrl("https://"))
+        assertFalse(com.kishan.adshield.util.AdShieldPreferences.isValidHttpsUrl("http://example.com/list.txt"))
+        assertFalse(com.kishan.adshield.util.AdShieldPreferences.isValidHttpsUrl("https://bad host.com/list.txt"))
+        assertFalse(com.kishan.adshield.util.AdShieldPreferences.isValidHttpsUrl("https://evil.com/\nfoo"))
+    }
 }

@@ -9,8 +9,8 @@ import androidx.annotation.RequiresApi
 import com.kishan.adshield.MainActivity
 import com.kishan.adshield.vpn.AdBlockVpnService
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.combine
 
-@RequiresApi(Build.VERSION_CODES.N)
 class AdShieldTileService : TileService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -18,11 +18,13 @@ class AdShieldTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTileState(AdBlockVpnService.isRunningFlow.value)
+        updateTileState(AdBlockVpnService.isRunningFlow.value, AdBlockVpnService.isPausedFlow.value)
         job?.cancel()
         job = serviceScope.launch {
-            AdBlockVpnService.isRunningFlow.collect { running ->
-                updateTileState(running)
+            combine(AdBlockVpnService.isRunningFlow, AdBlockVpnService.isPausedFlow) { running, paused ->
+                running to paused
+            }.collect { (running, paused) ->
+                updateTileState(running, paused)
             }
         }
     }
@@ -40,19 +42,15 @@ class AdShieldTileService : TileService() {
                 action = AdBlockVpnService.ACTION_STOP
             }
             startService(intent)
-            updateTileState(false)
+            updateTileState(false, false)
         } else {
             val prepareIntent = VpnService.prepare(this)
             if (prepareIntent == null) {
                 val intent = Intent(this, AdBlockVpnService::class.java).apply {
                     action = AdBlockVpnService.ACTION_START
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(intent)
-                } else {
-                    startService(intent)
-                }
-                updateTileState(true)
+                startForegroundService(intent)
+                updateTileState(true, false)
             } else {
                 // Requires VPN dialog permission: launch MainActivity
                 launchMainActivityFromTile()
@@ -78,17 +76,15 @@ class AdShieldTileService : TileService() {
         }
     }
 
-    private fun updateTileState(isRunning: Boolean) {
+    private fun updateTileState(isRunning: Boolean, isPaused: Boolean) {
         val tile = qsTile ?: return
         tile.state = if (isRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "AdShield"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val count = AdBlockVpnService.blockedCounter.get()
-            tile.subtitle = when {
-                !isRunning -> "Off"
-                AdBlockVpnService.isPausedFlow.value -> "Paused"
-                else -> "$count Blocked"
-            }
+        val count = AdBlockVpnService.blockedCounter.get()
+        tile.subtitle = when {
+            !isRunning -> "Off"
+            isPaused -> "Paused"
+            else -> "$count Blocked"
         }
         tile.updateTile()
     }

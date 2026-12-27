@@ -1,4 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.kishan.adshield
 
 import android.app.Activity
@@ -13,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
@@ -54,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.data.*
+import com.kishan.adshield.ui.theme.AdShieldTheme
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.AutoStartHelper
 import com.kishan.adshield.vpn.AdBlockVpnService
@@ -68,43 +69,11 @@ import java.util.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         BlocklistSyncWorker.schedule12HourSync(applicationContext)
 
         setContent {
-            // High-End Industrial Cyber-Security Dark Theme Palette
-            val industrialDarkColorScheme = darkColorScheme(
-                primary = Color(0xFF00E5FF),             // Precision Cyber Cyan
-                onPrimary = Color(0xFF030712),           // Deep Black
-                primaryContainer = Color(0xFF082638),    // Muted Cyan Container
-                onPrimaryContainer = Color(0xFF80F0FF),  // High-contrast Cyan
-                secondary = Color(0xFF8B5CF6),           // Hyper Violet Accent
-                onSecondary = Color(0xFFFFFFFF),
-                secondaryContainer = Color(0xFF241548),
-                onSecondaryContainer = Color(0xFFDDD6FE),
-                tertiary = Color(0xFF00E676),            // Active LED Emerald Mint
-                onTertiary = Color(0xFF01240F),
-                tertiaryContainer = Color(0xFF003817),
-                onTertiaryContainer = Color(0xFFA7F3D0),
-                background = Color(0xFF050811),          // OLED Carbon Black
-                onBackground = Color(0xFFF1F5F9),        // Crisp Platinum Text
-                surface = Color(0xFF0A0F1D),             // Base Surface
-                onSurface = Color(0xFFF1F5F9),
-                surfaceVariant = Color(0xFF101828),      // Subtle Card Surface
-                onSurfaceVariant = Color(0xFF94A3B8),    // Muted Secondary Slate
-                surfaceContainerLowest = Color(0xFF03050A),
-                surfaceContainerLow = Color(0xFF070B14),
-                surfaceContainer = Color(0xFF0D1424),    // Industrial Card Surface
-                surfaceContainerHigh = Color(0xFF131E34),
-                surfaceContainerHighest = Color(0xFF1A2744),
-                outline = Color(0xFF1C283E),             // Precision 1dp Border
-                outlineVariant = Color(0xFF283854),
-                error = Color(0xFFFF3B30),               // Laser Warning Red
-                onError = Color(0xFFFFFFFF),
-                errorContainer = Color(0xFF450D0A),
-                onErrorContainer = Color(0xFFFFB4AB)
-            )
-
-            MaterialTheme(colorScheme = industrialDarkColorScheme) {
+            AdShieldTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -140,8 +109,9 @@ fun AdShieldApp() {
     val topBlockedDomains by dao.getTopBlockedDomains().collectAsStateWithLifecycle(initialValue = emptyList())
     val topTrackingApps by dao.getTopTrackingApps().collectAsStateWithLifecycle(initialValue = emptyList())
 
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
+    var bypassedAppsCount by remember { mutableIntStateOf(AdShieldPreferences.getBypassedApps(context).size) }
     var isSyncing by remember { mutableStateOf(false) }
     var showBypassDialog by remember { mutableStateOf(false) }
     var showAddSourceDialog by remember { mutableStateOf(false) }
@@ -417,10 +387,13 @@ fun AdShieldApp() {
                     isSyncing = isSyncing,
                     ruleCount = ruleCount,
                     onAddRule = { domain, isBlocked ->
-                        scope.launch {
-                            dao.insertRule(CustomRule(domain.lowercase().trim(), isBlocked, "USER"))
-                            BlocklistManager.reloadCustomRules(context)
-                            ruleCount = BlocklistManager.getRuleCount()
+                        val normalized = HostsParser.normalize(domain)
+                        if (normalized != null) {
+                            scope.launch {
+                                dao.insertRule(CustomRule(normalized, isBlocked, "USER"))
+                                BlocklistManager.reloadCustomRules(context)
+                                ruleCount = BlocklistManager.getRuleCount()
+                            }
                         }
                     },
                     onDeleteRule = { rule ->
@@ -463,6 +436,7 @@ fun AdShieldApp() {
                     }
                 )
                 3 -> SettingsTab(
+                    bypassedAppsCount = bypassedAppsCount,
                     onOpenAppBypass = { showBypassDialog = true }
                 )
             }
@@ -471,17 +445,23 @@ fun AdShieldApp() {
     }
 
     if (showBypassDialog) {
-        AppBypassDialog(onDismiss = { showBypassDialog = false })
+        AppBypassDialog(onDismiss = {
+            showBypassDialog = false
+            bypassedAppsCount = AdShieldPreferences.getBypassedApps(context).size
+        })
     }
 
     if (showAddSourceDialog) {
         AddSourceDialog(
             onDismiss = { showAddSourceDialog = false },
             onAddSource = { name, url ->
-                scope.launch {
-                    dao.insertSource(BlocklistSource(url = url.trim(), name = name.trim()))
-                    BlocklistSyncWorker.runImmediateSync(context) // download the new feed right away
-                    showAddSourceDialog = false
+                val cleanUrl = url.trim()
+                if (AdShieldPreferences.isValidHttpsUrl(cleanUrl)) {
+                    scope.launch {
+                        dao.insertSource(BlocklistSource(url = cleanUrl, name = name.trim()))
+                        BlocklistSyncWorker.runImmediateSync(context) // download the new feed right away
+                        showAddSourceDialog = false
+                    }
                 }
             }
         )
@@ -509,9 +489,7 @@ fun DashboardTab(
     val context = LocalContext.current
     val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     val isIgnoringBattery = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            powerManager.isIgnoringBatteryOptimizations(context.packageName)
-        } else true
+        powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
 
     // High-tech radar pulse animation
@@ -990,12 +968,10 @@ fun DashboardTab(
                         Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    context.startActivity(intent)
+                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
                                 }
+                                context.startActivity(intent)
                             },
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF050B14))
@@ -1521,7 +1497,7 @@ fun RulesTab(
 // -----------------------------------------------------------------------------
 
 @Composable
-fun SettingsTab(onOpenAppBypass: () -> Unit) {
+fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
     val context = LocalContext.current
     var selectedDns by remember { mutableStateOf(AdShieldPreferences.getUpstreamDns(context)) }
     var isDohEnabled by remember { mutableStateOf(AdShieldPreferences.isDohEnabled(context)) }
@@ -1533,7 +1509,6 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
     var isAutoDisableAccessibilityEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoDisableAccessibilityEnabled(context)) }
     var customDnsIp by remember { mutableStateOf(AdShieldPreferences.getCustomDns(context)) }
     var customDnsValid by remember { mutableStateOf(true) }
-    val bypassedAppsCount = remember { AdShieldPreferences.getBypassedApps(context).size }
     var cacheCount by remember { mutableIntStateOf(DnsCache.size()) }
 
     val dnsOptions = listOf(
@@ -2008,15 +1983,9 @@ fun SettingsTab(onOpenAppBypass: () -> Unit) {
                     OutlinedButton(
                         onClick = {
                             try {
-                                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                        putExtra(Settings.EXTRA_CHANNEL_ID, AdBlockVpnService.CHANNEL_ID)
-                                    }
-                                } else {
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    }
+                                val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    putExtra(Settings.EXTRA_CHANNEL_ID, AdBlockVpnService.CHANNEL_ID)
                                 }
                                 context.startActivity(intent)
                             } catch (_: Exception) {
@@ -2263,7 +2232,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
 fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
-    val urlValid = url.isBlank() || url.trim().startsWith("https://")
+    val urlValid = url.isBlank() || AdShieldPreferences.isValidHttpsUrl(url.trim())
 
     Dialog(onDismissRequest = onDismiss) {
         Card(

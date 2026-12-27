@@ -1,10 +1,15 @@
 package com.kishan.adshield.browser
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
+import com.kishan.adshield.data.BlocklistManager
+import com.kishan.adshield.security.LinkGuardianActivity
+import kotlinx.coroutines.launch
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -40,28 +45,49 @@ class WebShieldActivity : ComponentActivity(), TabManager.TabListener {
     private var activeTabState by mutableStateOf<TabManager.TabItem?>(null)
     private var tabCountState by mutableIntStateOf(1)
     private var progressState by mutableIntStateOf(0)
+    private var currentUrlState by mutableStateOf("")
     private var statusNotification by mutableStateOf<String?>(null)
+    private var isSandboxMode = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tabManager = TabManager(this, this)
+        isSandboxMode = intent.getBooleanExtra(EXTRA_SANDBOX_MODE, false)
+        tabManager = TabManager(this, this, sandboxMode = isSandboxMode)
 
-        val defaultUrl = intent.getStringExtra(EXTRA_URL) ?: "https://example.com"
+        lifecycleScope.launch {
+            if (!BlocklistManager.isInitialized()) BlocklistManager.initialize(applicationContext)
+        }
+
+        val rawUrl = intent.getStringExtra(EXTRA_URL)
+        val defaultUrl = if (rawUrl != null && LinkGuardianActivity.isWebScheme(Uri.parse(rawUrl))) {
+            rawUrl
+        } else {
+            "https://example.com"
+        }
+        currentUrlState = defaultUrl
+        // createInitialTab triggers onTabCreated -> wireClients before loadUrl() runs.
         val initialTab = tabManager.createInitialTab(defaultUrl)
-        wireClients(initialTab)
 
         setContent {
             WebShieldScreen(
                 activeTab = activeTabState ?: initialTab,
+                currentUrl = currentUrlState,
+                isSandboxMode = isSandboxMode,
                 tabCount = tabCountState,
                 progress = progressState,
                 notification = statusNotification,
                 onDismissNotification = { statusNotification = null },
                 onNavigate = { url ->
-                    val finalUrl = if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                        "https://$url"
-                    } else url
-                    activeTabState?.webView?.loadUrl(finalUrl)
+                    val trimmed = url.trim()
+                    val finalUrl = if (!trimmed.startsWith("http://", true) && !trimmed.startsWith("https://", true)) {
+                        "https://$trimmed"
+                    } else trimmed
+                    if (LinkGuardianActivity.isWebScheme(Uri.parse(finalUrl))) {
+                        currentUrlState = finalUrl
+                        activeTabState?.webView?.loadUrl(finalUrl)
+                    } else {
+                        statusNotification = "Invalid URL"
+                    }
                 },
                 onBack = { if (activeTabState?.webView?.canGoBack() == true) activeTabState?.webView?.goBack() },
                 onForward = { if (activeTabState?.webView?.canGoForward() == true) activeTabState?.webView?.goForward() },
@@ -84,14 +110,21 @@ class WebShieldActivity : ComponentActivity(), TabManager.TabListener {
             context = this,
             tabId = tab.id,
             tabManager = tabManager,
-            isProvisional = tab.isProvisional,
+            isProvisionalProvider = { tabManager.isTabProvisional(tab.id) },
             onSameWindowRedirectBlocked = { domain, reason ->
                 statusNotification = "Blocked same-window redirect to $domain ($reason)"
+            },
+            onUrlChanged = { url ->
+                currentUrlState = url
             }
         )
     }
 
     private fun simulatePopupAd() {
+        if (isSandboxMode) {
+            statusNotification = "JavaScript is disabled in strict sandbox mode"
+            return
+        }
         // Injects JavaScript window.open() to a known pop-up ad network (e.g. admaven.com)
         activeTabState?.webView?.evaluateJavascript(
             "window.open('https://admaven.com/test-ad-redirect', '_blank');",
@@ -100,6 +133,10 @@ class WebShieldActivity : ComponentActivity(), TabManager.TabListener {
     }
 
     private fun simulateCleanTab() {
+        if (isSandboxMode) {
+            statusNotification = "JavaScript is disabled in strict sandbox mode"
+            return
+        }
         activeTabState?.webView?.evaluateJavascript(
             "window.open('https://wikipedia.org', '_blank');",
             null
@@ -123,6 +160,7 @@ class WebShieldActivity : ComponentActivity(), TabManager.TabListener {
 
     override fun onActiveTabChanged(activeTab: TabManager.TabItem?) {
         activeTabState = activeTab
+        activeTab?.webView?.url?.let { if (it.isNotBlank()) currentUrlState = it }
     }
 
     override fun onDestroy() {
@@ -132,12 +170,15 @@ class WebShieldActivity : ComponentActivity(), TabManager.TabListener {
 
     companion object {
         const val EXTRA_URL = "extra_target_url"
+        const val EXTRA_SANDBOX_MODE = "extra_sandbox_mode"
     }
 }
 
 @Composable
 fun WebShieldScreen(
     activeTab: TabManager.TabItem,
+    currentUrl: String,
+    isSandboxMode: Boolean,
     tabCount: Int,
     progress: Int,
     notification: String?,
@@ -150,7 +191,8 @@ fun WebShieldScreen(
     onTestPopup: () -> Unit,
     onTestCleanTab: () -> Unit
 ) {
-    var urlInput by remember(activeTab.webView.url) { mutableStateOf(activeTab.webView.url ?: "") }
+    var urlInput by remember(currentUrl) { mutableStateOf(currentUrl) }
+    val isHttps = currentUrl.startsWith("https://", ignoreCase = true)
     val focusManager = LocalFocusManager.current
 
     LaunchedEffect(notification) {
@@ -196,7 +238,16 @@ fun WebShieldScreen(
                             unfocusedTextColor = Color(0xFFCBD5E1)
                         ),
                         leadingIcon = {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF00E676), modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (isHttps) Icons.Default.Lock else Icons.Default.LockOpen,
+                                contentDescription = if (isHttps) "HTTPS" else "Insecure HTTP",
+                                tint = when {
+                                    isSandboxMode -> Color(0xFFFFB74D)
+                                    isHttps -> Color(0xFF00E676)
+                                    else -> Color(0xFFFF5252)
+                                },
+                                modifier = Modifier.size(16.dp)
+                            )
                         },
                         trailingIcon = {
                             IconButton(onClick = {

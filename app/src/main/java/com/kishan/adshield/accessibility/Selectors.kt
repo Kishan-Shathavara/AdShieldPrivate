@@ -207,6 +207,12 @@ object Selectors {
             }
             return if (out.isEmpty()) fallback else out
         }
+        val safeDismissSymbols = setOf("✕", "x", "×", "✖")
+        fun isSafeDismissText(s: String): Boolean {
+            val l = s.lowercase()
+            return l in safeDismissSymbols ||
+                l.contains("close") || l.contains("dismiss") || l.contains("skip") || l.contains("no thanks")
+        }
         Config(
             skipIds = list("skipIds", base.skipIds),
             // Guard: a skip label must actually say "skip", so a bad file can't make the service click "Subscribe"/"Buy".
@@ -215,23 +221,26 @@ object Selectors {
             adIndicatorTextsYoutube = list("adIndicatorTextsYoutube", base.adIndicatorTextsYoutube),
             adIndicatorTextsOther = list("adIndicatorTextsOther", base.adIndicatorTextsOther),
             adCenterMarkers = list("adCenterMarkers", base.adCenterMarkers),
-            blockTexts = list("blockTexts", base.blockTexts),
+            blockTexts = list("blockTexts", base.blockTexts).filter { it.contains("block", ignoreCase = true) }.ifEmpty { base.blockTexts },
             confirmMarkers = list("confirmMarkers", base.confirmMarkers),
-            continueTexts = list("continueTexts", base.continueTexts),
-            cancelTexts = list("cancelTexts", base.cancelTexts),
+            continueTexts = list("continueTexts", base.continueTexts).filter { it.contains("continue", ignoreCase = true) }.ifEmpty { base.continueTexts },
+            cancelTexts = list("cancelTexts", base.cancelTexts).filter { it.contains("cancel", ignoreCase = true) }.ifEmpty { base.cancelTexts },
             infoButtonIds = list("infoButtonIds", base.infoButtonIds),
             infoButtonTexts = list("infoButtonTexts", base.infoButtonTexts),
             closeIds = list("closeIds", base.closeIds),
-            closeTexts = list("closeTexts", base.closeTexts),
+            closeTexts = list("closeTexts", base.closeTexts).filter {
+                it.contains("close", ignoreCase = true) || it.contains("dismiss", ignoreCase = true) || it.contains("done", ignoreCase = true)
+            }.ifEmpty { base.closeTexts },
             shortsContainerIds = list("shortsContainerIds", base.shortsContainerIds),
             shortsAdIds = list("shortsAdIds", base.shortsAdIds),
             shortsAdTexts = list("shortsAdTexts", base.shortsAdTexts),
             companionCloseIds = list("companionCloseIds", base.companionCloseIds),
-            companionCloseTexts = list("companionCloseTexts", base.companionCloseTexts),
+            companionCloseTexts = list("companionCloseTexts", base.companionCloseTexts).filter { isSafeDismissText(it) }.ifEmpty { base.companionCloseTexts },
             metaAdTexts = list("metaAdTexts", base.metaAdTexts),
             metaAdDescSuffixes = list("metaAdDescSuffixes", base.metaAdDescSuffixes),
             interstitialCloseIds = list("interstitialCloseIds", base.interstitialCloseIds),
-            interstitialCloseTexts = list("interstitialCloseTexts", base.interstitialCloseTexts)
+            // Guard: remote selectors may only supply safe dismiss/close/skip labels, never arbitrary action text like "Pay"/"Allow".
+            interstitialCloseTexts = list("interstitialCloseTexts", base.interstitialCloseTexts).filter { isSafeDismissText(it) }.ifEmpty { base.interstitialCloseTexts }
         )
     } catch (e: Exception) {
         null
@@ -249,14 +258,14 @@ object Selectors {
     /** Downloads the optional remote selectors (if a URL is configured). Called from the 12-hour sync worker. */
     fun refreshFromRemote(context: Context) {
         val url = AdShieldPreferences.getSelectorsUrl(context)
-        if (url.isEmpty() || !url.startsWith("https://")) return
+        if (!AdShieldPreferences.isValidHttpsUrl(url)) return
         try {
-            val req = Request.Builder().url(url).header("User-Agent", "AdShield-Android/3.0").build()
+            val req = Request.Builder().url(url).header("User-Agent", "AdShield-Android/3.4.0").build()
             Http.feeds.newCall(req).execute().use { resp ->
-                val body = resp.body ?: return
+                val body = resp.body
                 if (!resp.isSuccessful || body.contentLength() > MAX_BYTES) return
-                val text = body.string()
-                if (text.length > MAX_BYTES) return
+                val bytes = Http.readBoundedBytes(body.source(), MAX_BYTES.toLong()) ?: return
+                val text = bytes.toString(Charsets.UTF_8)
                 val cfg = parse(text) ?: return
                 File(context.filesDir, FILE_NAME).writeText(text)
                 current = cfg

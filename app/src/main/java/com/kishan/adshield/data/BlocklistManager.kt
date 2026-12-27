@@ -40,6 +40,7 @@ object BlocklistManager {
     private var snapshot = MatchSets.EMPTY
     private val mutex = Mutex()
     @Volatile private var initialized = false
+    fun isInitialized(): Boolean = initialized
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e -> Log.w(TAG, "background task failed: ${e.message}") }
     )
@@ -136,6 +137,7 @@ object BlocklistManager {
         snapshot = MatchSets(s.feed, ub, ua, auto) // atomic swap - no window with an empty whitelist
         persistedHeuristic.clear()
         persistedHeuristic.addAll(auto)
+        try { com.kishan.adshield.security.ThreatClassifier.clearCache() } catch (_: Throwable) {}
     }
 
     private suspend fun rebuildFeedsLocked(app: Context) {
@@ -153,6 +155,7 @@ object BlocklistManager {
         }
         val s = snapshot
         snapshot = MatchSets(builder.build(), s.userBlocked, s.userAllowed, s.auto)
+        try { com.kishan.adshield.security.ThreatClassifier.clearCache() } catch (_: Throwable) {}
     }
 
     // ------------------------------------------------------------------ evaluation (hot path)
@@ -242,14 +245,14 @@ object BlocklistManager {
 
     /** @return number of valid domains written, or -1 on failure. */
     private fun downloadSource(app: Context, url: String): Int {
-        if (!url.startsWith("https://")) return -1 // cleartext feeds are refused
+        if (!AdShieldPreferences.isValidHttpsUrl(url)) return -1 // invalid or cleartext feeds are refused
         val target = feedFile(app, url)
         val tmp = File(target.parentFile, target.name + ".tmp")
         return try {
             val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
             Http.feeds.newCall(req).execute().use { resp ->
                 val body = resp.body
-                if (!resp.isSuccessful || body == null) return -1
+                if (!resp.isSuccessful) return -1
                 val src = body.source()
                 var bytes = 0L
                 var count = 0

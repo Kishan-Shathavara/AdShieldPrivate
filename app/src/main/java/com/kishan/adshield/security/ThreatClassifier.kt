@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.util.LruCache
 import com.kishan.adshield.data.BlocklistManager
-import com.kishan.adshield.data.DomainDecision
 
 /**
  * High-speed multi-stage classifier orchestrating local threat feeds,
@@ -39,14 +38,9 @@ object ThreatClassifier {
         // 1. Check LRU Cache
         verdictCache.get(urlString)?.let { return it }
 
-        // 2. Safe Allowlist Check (Never block essential services)
-        if (DomainDecision.SAFE_SYSTEM_ALLOWLIST.any { host == it || host.endsWith(".$it") }) {
-            val cleanVerdict = ThreatVerdict.clean(urlString)
-            verdictCache.put(urlString, cleanVerdict)
-            return cleanVerdict
-        }
-
-        // 3. Check Local Threat Intelligence & Blocklists (Seeds, Feeds, User Rules)
+        // 2. Check Local Threat Intelligence & Blocklists.
+        // DomainDecision enforces userAllowed > userBlocked > SAFE_SYSTEM_ALLOWLIST > auto > seeds > feeds > heuristic,
+        // so user block rules always take precedence over built-in allowlists.
         val blocklistResult = BlocklistManager.evaluateDomain(context, host)
         if (blocklistResult.first) {
             val verdict = ThreatVerdict(
@@ -60,7 +54,7 @@ object ThreatClassifier {
             return verdict
         }
 
-        // 4. Check Phishing & Typosquatting Heuristics
+        // 3. Check Phishing & Typosquatting Heuristics
         val heuristicVerdict = PhishingHeuristic.analyze(uri)
         if (heuristicVerdict.isSuspicious) {
             val verdict = ThreatVerdict(

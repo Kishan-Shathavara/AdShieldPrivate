@@ -24,7 +24,7 @@ A personal, no-telemetry Android ad blocker:
    ```
 3. Every push builds a signed APK (Actions -> run -> Artifacts). Run the workflow manually with *publish_release* to also create a GitHub Release (handy with the Obtainium app for one-tap updates).
 
-Local build: JDK 17 + Gradle 8.6 -> `gradle assembleRelease` (signed with the debug key unless `app/release.keystore`, `KS_PASS`, `KEY_PASS` are set). Unit tests: `gradle testReleaseUnitTest`.
+Local build: JDK 21 + Gradle 9.9.4 -> `./gradlew assembleRelease` (signed with the debug key unless `app/release.keystore`, `KS_PASS`, `KEY_PASS` are set). Unit tests: `./gradlew testReleaseUnitTest`.
 
 ## Pop-ups and redirects in browsers (what helps and what doesn't)
 

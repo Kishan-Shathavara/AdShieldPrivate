@@ -84,7 +84,7 @@ object SettingsBackup {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val url = o.optString("url").trim()
-                if (!url.startsWith("https://")) continue // cleartext feeds are never accepted
+                if (!AdShieldPreferences.isValidHttpsUrl(url)) continue // invalid or cleartext feeds are never accepted
                 dao.insertSource(BlocklistSource(url = url, name = o.optString("name", url).ifBlank { url }, isEnabled = o.optBoolean("enabled", true)))
                 sourceCount++
             }

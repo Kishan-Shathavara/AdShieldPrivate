@@ -57,18 +57,35 @@ object PhishingHeuristic {
     // Regex for checking raw IPv4 host
     private val IPV4_REGEX = Regex("^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$")
 
+    // Common English words that sit at Levenshtein distance 1 from a 5-6 letter brand name.
+    private val TYPOSQUAT_EXCLUSIONS = setOf(
+        "ample", "maple", "apply", "apples", "chaser", "chases", "chased", "goggle", "goggles", "metas"
+    )
+
+    // Minimal Cyrillic/Greek -> Latin confusable map for single-script IDN homograph checks.
+    private val CONFUSABLE_MAP = mapOf(
+        'а' to 'a', 'е' to 'e', 'о' to 'o', 'р' to 'p', 'с' to 'c', 'у' to 'y',
+        'х' to 'x', 'і' to 'i', 'ј' to 'j', 'ѕ' to 's', 'ӏ' to 'l', 'ɡ' to 'g',
+        'α' to 'a', 'ε' to 'e', 'ι' to 'i', 'ο' to 'o', 'ρ' to 'p', 'ν' to 'v'
+    )
+
     fun analyze(uri: Uri): HeuristicVerdict = analyze(uri.toString())
 
     fun analyze(url: String): HeuristicVerdict {
         val javaUri = try { java.net.URI(url) } catch (_: Exception) { null }
-        val host = (javaUri?.host ?: url.substringAfter("://").substringBefore('/').substringBefore('?')).lowercase()
+        val rawAuthority = url.substringAfter("://", url).substringBefore('/').substringBefore('?').substringBefore('#')
+        val fallbackHost = rawAuthority.substringAfterLast('@').let {
+            if (it.startsWith("[")) it.substringBefore(']') + "]" else it.substringBefore(':')
+        }
+        val host = (javaUri?.host ?: fallbackHost).lowercase()
         val path = (javaUri?.path ?: "/" + url.substringAfter("://").substringAfter('/', "").substringBefore('?')).lowercase()
         val query = (javaUri?.query ?: if (url.contains('?')) url.substringAfter('?') else "").lowercase()
 
         if (host.isBlank()) return HeuristicVerdict.CLEAN
 
-        // 1. Raw IPv4 Address in Host
-        if (IPV4_REGEX.matches(host)) {
+        // 1. Raw IPv4 / IPv6 Address in Host
+        val isIpv6Literal = host.startsWith("[") && host.endsWith("]") || (host.contains(':') && !host.contains(' '))
+        if (IPV4_REGEX.matches(host) || isIpv6Literal) {
             val hasSensitiveKeywords = SENSITIVE_KEYWORDS.any { path.contains(it) || query.contains(it) }
             return if (hasSensitiveKeywords) {
                 HeuristicVerdict(
@@ -87,13 +104,20 @@ object PhishingHeuristic {
             }
         }
 
-        // 2. Punycode / IDN Homograph Attack Detection (e.g. xn--gogle-qqa.com)
+        // 2. Punycode / IDN Homograph Attack Detection (e.g. xn--gogle-qqa.com or pure Cyrillic аррӏе.com)
         if (host.startsWith("xn--") || host.contains(".xn--")) {
             val unicodeDomain = try {
                 IDN.toUnicode(host)
             } catch (_: Exception) { host }
 
-            if (containsMixedCyrillicLatinScripts(unicodeDomain)) {
+            val mixedScripts = containsMixedCyrillicLatinScripts(unicodeDomain)
+            val pureScriptSpoof = unicodeDomain.split('.').any { lbl ->
+                val folded = foldConfusables(lbl)
+                folded != lbl && PROTECTED_BRANDS.keys.any { brand ->
+                    folded == brand || levenshteinDistance(folded, brand) == 1
+                }
+            }
+            if (mixedScripts || pureScriptSpoof) {
                 return HeuristicVerdict(
                     isSuspicious = true,
                     threatType = "IDN Homograph Spoofing",
@@ -105,7 +129,10 @@ object PhishingHeuristic {
 
         // 3. Brand Typosquatting / Impersonation Check (Levenshtein Distance)
         val labels = host.split('.')
+        val hasSensitiveInPathOrHost = SENSITIVE_KEYWORDS.any { host.contains(it) || path.contains(it) || query.contains(it) }
         for (label in labels) {
+            val deLeeted = deLeet(label)
+            val hasDigit = label.any { it.isDigit() }
             for ((brand, officialDomains) in PROTECTED_BRANDS) {
                 val isOfficial = officialDomains.any { host == it || host.endsWith(".$it") }
                 if (isOfficial) continue
@@ -123,9 +150,27 @@ object PhishingHeuristic {
                     }
                 }
 
-                // Check Levenshtein typosquatting (e.g. paypa1, g00gle, b1nance)
+                // Exact leetspeak substitution (e.g., paypa1, g00gle, b1nanc3)
+                if (deLeeted == brand && label != brand) {
+                    return HeuristicVerdict(
+                        isSuspicious = true,
+                        threatType = "Typosquatting Phishing",
+                        details = "Target label '$label' closely mimics protected brand '$brand'",
+                        riskScore = 92
+                    )
+                }
+
+                // Check Levenshtein typosquatting (reduced false positives on ordinary English words)
                 val distance = levenshteinDistance(label, brand)
-                if (distance in 1..2 && label.length >= brand.length - 1 && label.length <= brand.length + 2) {
+                val inBounds = label.length >= brand.length - 1 && label.length <= brand.length + 2
+                val isDictionaryWord = label in TYPOSQUAT_EXCLUSIONS && !hasSensitiveInPathOrHost
+                val matchesTypo = when {
+                    !inBounds || isDictionaryWord -> false
+                    distance == 1 -> hasDigit || label.length >= 6 || hasSensitiveInPathOrHost
+                    distance == 2 -> hasDigit || hasSensitiveInPathOrHost
+                    else -> false
+                }
+                if (matchesTypo) {
                     return HeuristicVerdict(
                         isSuspicious = true,
                         threatType = "Typosquatting Phishing",
@@ -164,6 +209,25 @@ object PhishingHeuristic {
         }
 
         return HeuristicVerdict.CLEAN
+    }
+
+    private fun foldConfusables(s: String): String = buildString(s.length) {
+        for (c in s) append(CONFUSABLE_MAP[c] ?: c)
+    }
+
+    private fun deLeet(s: String): String = buildString(s.length) {
+        for (c in s) append(
+            when (c) {
+                '0' -> 'o'
+                '1' -> 'l'
+                '3' -> 'e'
+                '4' -> 'a'
+                '5' -> 's'
+                '7' -> 't'
+                '8' -> 'b'
+                else -> c
+            }
+        )
     }
 
     /**

@@ -53,10 +53,16 @@ class QuarantineActivity : ComponentActivity() {
                 riskScore = riskScore,
                 onReturnToSafety = { finish() },
                 onOpenInSandbox = {
-                    val sandboxIntent = Intent(this, WebShieldActivity::class.java).apply {
-                        putExtra(WebShieldActivity.EXTRA_URL, targetUrl)
+                    val uri = Uri.parse(targetUrl)
+                    if (LinkGuardianActivity.isWebScheme(uri)) {
+                        val sandboxIntent = Intent(this, WebShieldActivity::class.java).apply {
+                            putExtra(WebShieldActivity.EXTRA_URL, targetUrl)
+                            putExtra(WebShieldActivity.EXTRA_SANDBOX_MODE, true)
+                        }
+                        startActivity(sandboxIntent)
+                    } else {
+                        Toast.makeText(this, "Unsupported URL scheme", Toast.LENGTH_SHORT).show()
                     }
-                    startActivity(sandboxIntent)
                     finish()
                 },
                 onBypass = {
@@ -73,6 +79,10 @@ class QuarantineActivity : ComponentActivity() {
 
     private fun proceedWithBypass(url: String) {
         val uri = Uri.parse(url)
+        if (!LinkGuardianActivity.isWebScheme(uri)) {
+            finish()
+            return
+        }
         val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             val pm = packageManager

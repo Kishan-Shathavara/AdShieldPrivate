@@ -16,16 +16,16 @@ object DohClient {
             val request = Request.Builder()
                 .url(dohUrl)
                 .header("Accept", "application/dns-message")
-                .header("User-Agent", "AdShield-Android/3.0")
+                .header("User-Agent", "AdShield-Android/3.4.0")
                 .post(dnsPayload.toRequestBody(DNS_MESSAGE))
                 .build()
             Http.doh.newCall(request).execute().use { resp ->
                 val body = resp.body
-                if (!resp.isSuccessful || body == null) return null
+                if (!resp.isSuccessful) return null
                 val len = body.contentLength()
                 if (len > MAX_RESPONSE) return null
-                val bytes = body.bytes()
-                if (bytes.size < 12 || bytes.size > MAX_RESPONSE) null else bytes
+                val bytes = Http.readBoundedBytes(body.source(), MAX_RESPONSE) ?: return null
+                if (bytes.size < 12) null else bytes
             }
         } catch (e: Exception) {
             null

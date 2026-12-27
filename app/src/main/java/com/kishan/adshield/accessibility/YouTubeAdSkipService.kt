@@ -418,7 +418,6 @@ class YouTubeAdSkipService : AccessibilityService() {
                 val t = e.text
                 val d = e.desc
                 (t.startsWith("Ad ") || t.startsWith("Ad ·") || t.startsWith("Ad •") ||
-                 t.contains("· 0:") || t.contains("• 0:") || t.contains("· 1:") ||
                  t.equals("Ad", ignoreCase = true) || t.equals("Sponsored", ignoreCase = true) ||
                  d.contains("sponsored", ignoreCase = true) || d.startsWith("Ad ", ignoreCase = true))
             }
@@ -673,8 +672,9 @@ class YouTubeAdSkipService : AccessibilityService() {
     // ------------------------------------------------------------------ clicking & scrolling
 
     /**
-     * 1) ACTION_CLICK on the node or at most two ancestors (no more blind walk up to the player surface).
-     * 2) Real tap gesture at the node centre, only if the node is on screen (needs canPerformGestures).
+     * 1) ACTION_CLICK on the node or at most five ancestors (for nested containers like ModernSkipAdButton).
+     * 2) Direct clickable child check if the node is a container.
+     * 3) Real tap gesture at the node centre, only if the node is on screen (needs canPerformGestures).
      */
     private fun clickNode(node: AccessibilityNodeInfo?): Boolean {
         if (node == null) return false
@@ -833,14 +833,12 @@ class YouTubeAdSkipService : AccessibilityService() {
     private fun showReenableNotification(appLabel: String) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val channelId = "adshield_accessibility_security_channel"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(channelId, "AdShield Security Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Notifies when the ad skipper steps aside for a protected app"
-                    setShowBadge(true)
-                }
-            )
-        }
+        manager.createNotificationChannel(
+            NotificationChannel(channelId, "AdShield Security Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Notifies when the ad skipper steps aside for a protected app"
+                setShowBadge(true)
+            }
+        )
         val canSelfEnable = AccessibilityToggler.canWriteSecureSettings(applicationContext)
         val pendingIntent = if (canSelfEnable) {
             // One tap re-enables the service directly (no Settings trip, no notification trampoline).

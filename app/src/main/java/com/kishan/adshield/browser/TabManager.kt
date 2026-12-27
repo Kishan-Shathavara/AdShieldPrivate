@@ -17,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class TabManager(
     private val context: Context,
-    private val listener: TabListener
+    private val listener: TabListener,
+    private val sandboxMode: Boolean = false
 ) {
     companion object {
         private const val TAG = "TabManager"
@@ -155,9 +156,11 @@ class TabManager(
 
     private fun createConfiguredWebView(): WebView {
         val webView = WebView(context)
-        ProtectedWebSettings.configure(webView)
+        ProtectedWebSettings.configure(webView, sandboxMode = sandboxMode)
         return webView
     }
+
+    fun isTabProvisional(tabId: String): Boolean = tabs[tabId]?.isProvisional ?: false
 
     /**
      * Strict lifecycle cleanup sequence to prevent memory leaks and dangling handlers.
@@ -166,6 +169,7 @@ class TabManager(
         try {
             webView.stopLoading()
             (webView.parent as? ViewGroup)?.removeView(webView)
+            (webView.webViewClient as? ShieldWebViewClient)?.dispose()
             webView.webViewClient = WebViewClient()
             webView.webChromeClient = WebChromeClient()
             webView.clearHistory()

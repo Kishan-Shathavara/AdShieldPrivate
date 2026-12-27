@@ -7,7 +7,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import com.kishan.adshield.browser.WebShieldActivity
+import com.kishan.adshield.data.BlocklistManager
 import com.kishan.adshield.util.AdShieldPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Global Intent Proxy for system-wide link interception.
@@ -20,13 +27,21 @@ class LinkGuardianActivity : Activity() {
 
     companion object {
         private const val TAG = "LinkGuardianActivity"
+        private val ALLOWED_SCHEMES = setOf("http", "https")
+
+        fun isWebScheme(uri: Uri): Boolean =
+            uri.scheme?.lowercase() in ALLOWED_SCHEMES && !uri.host.isNullOrBlank()
     }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val targetUri = intent.data
+        val targetUri = intent?.data
 
-        if (targetUri == null) {
+        // Strictly reject non-web schemes (prevents exported intent-redirection via file://, content://, intent://, etc.)
+        if (targetUri == null || !isWebScheme(targetUri)) {
+            Log.w(TAG, "Rejected non-web or malformed URI: ${targetUri?.scheme}")
             finish()
             return
         }
@@ -38,26 +53,43 @@ class LinkGuardianActivity : Activity() {
             return
         }
 
-        try {
-            val verdict = ThreatClassifier.evaluate(this, targetUri)
+        val appContext = applicationContext
+        val callerPkg = referrer?.host.orEmpty()
 
-            if (verdict.isMalicious) {
+        scope.launch {
+            val verdict = try {
+                withContext(Dispatchers.IO) {
+                    // Ensure feeds and custom rules are loaded on cold-start before evaluating
+                    if (!BlocklistManager.isInitialized()) {
+                        BlocklistManager.initialize(appContext)
+                    }
+                    ThreatClassifier.evaluate(appContext, targetUri)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error evaluating link", e)
+                null
+            }
+
+            if (verdict?.isMalicious == true) {
                 Log.w(TAG, "Malicious link intercepted: $targetUri (${verdict.threatType})")
-                SecurityNotifier.notifyThreat(this, targetUri, verdict)
-                QuarantineActivity.start(this, targetUri, verdict)
+                SecurityNotifier.notifyThreat(appContext, targetUri, verdict, sourcePackage = callerPkg)
+                QuarantineActivity.start(this@LinkGuardianActivity, targetUri, verdict)
             } else {
                 Log.d(TAG, "Link verified clean: $targetUri")
                 forwardToRealBrowser(targetUri)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error evaluating link", e)
-            forwardToRealBrowser(targetUri)
+            finish()
         }
+    }
 
-        finish()
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
     }
 
     private fun forwardToRealBrowser(uri: Uri) {
+        if (!isWebScheme(uri)) return
+
         val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }

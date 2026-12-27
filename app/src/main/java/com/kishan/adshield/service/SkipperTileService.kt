@@ -34,12 +34,10 @@ class SkipperTileService : TileService() {
         val tile = qsTile ?: return
         tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "Ad Skipper"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = when {
-                !AccessibilityToggler.canWriteSecureSettings(this) -> "Tap to open settings"
-                enabled -> "On"
-                else -> "Off"
-            }
+        tile.subtitle = when {
+            !AccessibilityToggler.canWriteSecureSettings(this) -> "Tap to open settings"
+            enabled -> "On"
+            else -> "Off"
         }
         tile.updateTile()
     }

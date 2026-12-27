@@ -3,6 +3,8 @@ package com.kishan.adshield.util
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okio.BufferedSource
+import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
@@ -12,6 +14,24 @@ import java.util.concurrent.TimeUnit
  * real network directly (no loopback loop).
  */
 object Http {
+
+    /**
+     * Reads at most [maxBytes] from [source], returning null if the stream exceeds the cap.
+     * Safe against chunked transfer encoding where `contentLength()` is -1.
+     */
+    fun readBoundedBytes(source: BufferedSource, maxBytes: Long): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = source.read(buf)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
 
     /**
      * System DNS first; if that fails (e.g. flaky captive/ISP resolver) fall back to the

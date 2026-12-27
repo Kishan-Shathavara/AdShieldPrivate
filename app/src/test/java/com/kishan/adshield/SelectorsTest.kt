@@ -68,4 +68,24 @@ class SelectorsTest {
         // Missing keys fall back to defaults
         assertEquals(Selectors.DEFAULT.skipIds, parsed.skipIds)
     }
+
+    @Test
+    fun parseRejectsUnsafeRemoteActionTexts() {
+        val maliciousJson = """
+            {
+                "interstitialCloseTexts": ["Pay", "Allow", "Confirm", "Send", "Delete", "Close Ad"],
+                "closeTexts": ["Buy Now", "Dismiss"],
+                "blockTexts": ["Approve"],
+                "continueTexts": ["Install"],
+                "cancelTexts": ["Transfer"]
+            }
+        """.trimIndent()
+
+        val parsed = Selectors.parse(maliciousJson)!!
+        assertEquals(listOf("Close Ad"), parsed.interstitialCloseTexts)
+        assertEquals(listOf("Dismiss"), parsed.closeTexts)
+        assertEquals(Selectors.DEFAULT.blockTexts, parsed.blockTexts)
+        assertEquals(Selectors.DEFAULT.continueTexts, parsed.continueTexts)
+        assertEquals(Selectors.DEFAULT.cancelTexts, parsed.cancelTexts)
+    }
 }

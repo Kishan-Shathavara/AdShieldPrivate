@@ -3,8 +3,6 @@
     <string name="app_name">AdShield Private</string>
     <string name="accessibility_service_description">Assists personal hands-free viewing &amp; listening by automatically clicking Skip buttons and muting ads in YouTube, Spotify, and streaming apps.</string>
     <string name="vpn_channel_name">AdShield VPN Service</string>
-    <string name="vpn_notification_title">AdShield Active</string>
-    <string name="vpn_notification_desc">Filtering ads, trackers &amp; malicious domains</string>
     <string name="vpn_fgs_subtype">Local loopback DNS filtering for privacy protection</string>
     <string name="tile_name">AdShield</string>
     <string name="skipper_tile_name">Ad Skipper</string>
