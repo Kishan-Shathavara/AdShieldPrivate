@@ -7,9 +7,11 @@
 A personal, no-telemetry Android ad blocker:
 
 - **DNS sinkhole VPN** - a local VPN that only captures DNS (IPv4 + IPv6). Blocked names get NXDOMAIN; everything else goes out over DNS-over-HTTPS (HTTP/2) with an optional strict mode.
+- **On-device ML risk scorer** - a pure-Kotlin, 100% offline logistic regression model (`OnDeviceRiskModel.kt`) layered behind blocklists and heuristics for unknown domains & URLs, with tunable sensitivity (`Relaxed` / `Balanced` / `Strict`) and human-readable risk reasons in Traffic logs and the Quarantine screen.
+- **Auto reset network** - optional toggle that cycles Airplane Mode ON and OFF when mobile network drops (ignored on Wi-Fi), with selectable wait/off delays (`5 / 10 / 15 / 20 / 30 / 45 s`), retry cap, daily counter, quiet notification, and a **Test reset** button.
 - **Ad skipper** (accessibility service) for YouTube, YouTube Music, Spotify, Twitch and SoundCloud: skips skippable ads, swipes past Shorts ads, closes companion banners, runs YouTube's *My Ad Center* block flow, auto-mutes unskippable ads.
-- Pop-up / redirect protection via DNS feeds; optional (experimental) Facebook/Instagram sponsored-post skipper.
-- Compose UI, Room, WorkManager (12-hour list sync), Quick Settings tiles, boot auto-start.
+- Pop-up / redirect protection via DNS feeds and Web Shield sandbox; system-wide Link Guardian phishing shield; optional (experimental) Facebook/Instagram sponsored-post skipper.
+- Compose UI (split into per-tab files), Room, WorkManager (12-hour list sync), Quick Settings tiles, boot auto-start, and an opt-in **Check for Updates** button.
 
 > Honest limits: DNS blocking can't remove in-stream video ads served from the same hosts as the video (that's what the skipper is for), apps with their own hardcoded DNS/DoH bypass it, and Android's *Private DNS -> custom hostname* mode bypasses it (the app warns you). Permissions held: VPN, accessibility (content access, scoped to the 5 media apps), `QUERY_ALL_PACKAGES` (bypass picker), notifications, boot.
 
@@ -22,9 +24,31 @@ A personal, no-telemetry Android ad blocker:
    base64 -w0 adshield.jks        # copy output -> secret KEYSTORE_B64
    # secrets KS_PASS and KEY_PASS = the passwords you chose. Never commit the .jks.
    ```
-3. Every push builds a signed APK (Actions -> run -> Artifacts). Run the workflow manually with *publish_release* to also create a GitHub Release (handy with the Obtainium app for one-tap updates).
+3. Every push to `main`/`master` builds a signed APK, runs lint and unit tests, and **automatically publishes it to Latest GitHub Releases** with SHA-256 checksum and Android 10+ download/install instructions (also supported on manual `workflow_dispatch`, where `publish_release` defaults to `true`). GitHub Actions run on Node.js 24 (`checkout@v6`, `setup-java@v5`, `upload-artifact@v7`, `download-artifact@v8`).
 
-Local build: JDK 21 + Gradle 9.9.4 -> `./gradlew assembleRelease` (signed with the debug key unless `app/release.keystore`, `KS_PASS`, `KEY_PASS` are set). Unit tests: `./gradlew testReleaseUnitTest`.
+Local build: JDK 21 + Gradle 9.9.4 -> `./gradlew assembleRelease` (signed with the debug key unless `app/release.keystore`, `KS_PASS`, `KEY_PASS` are set). Unit tests: `./gradlew testDebugUnitTest --no-daemon`. Lint: `./gradlew lintRelease --no-daemon`.
+
+## Auto reset network (Android 10+)
+
+Found under **ENGINE → Network & Encryption**:
+
+- **Wait before Airplane Mode ON:** `5, 10, 15, 20, 30, 45 s` (default `10 s`). Cancels immediately if signal returns.
+- **Turn Airplane Mode OFF after:** `5, 10, 15, 20, 30, 45 s` (default `5 s`). Retries turning OFF if needed.
+- **Safety guards:** ignored while connected to Wi-Fi/Ethernet, if Airplane Mode was turned on manually, or if a single-SIM device reports no SIM; pauses after 4 consecutive failed resets until signal returns (with a 30 s+ cooldown between cycles). Tracks daily reset count and last reset time, with an optional quiet notification.
+- **How toggling works on Android 10+:** uses **Root (`su`)** if available (works even with screen off via `cmd connectivity airplane-mode` / broadcast fallback). On non-rooted devices it falls back to clicking the **Airplane/Aeroplane/Flight mode** Quick Settings tile via the AdShield Accessibility Service (requires screen unlocked and the tile present in Quick Settings). Use **Test reset** to verify it on your phone.
+
+## On-device ML risk scorer
+
+The **On-Device ML & Tracker Detection** toggle runs a two-stage offline pipeline behind user rules, safe allowlists, seeds, and blocklists:
+
+1. **Deterministic heuristics** (`AdHeuristic` / `PhishingHeuristic`)
+2. **Offline logistic regression scorer** (`OnDeviceRiskModel.kt`): evaluates entropy, label length, digit ratio, digit-letter alternation, hyphens, subdomain depth, consonant runs, vowel deficit, rare DGA bigrams, TLD priors, tracker/phishing tokens, and URL structure (e.g. `@` authority, obfuscation, cleartext login).
+
+Choose **ML Risk Sensitivity** in **ENGINE**: `Relaxed (88)`, `Balanced (82)`, or `Strict (72)`. To retrain weights locally on your own labeled CSV dataset (`domain_or_url,label`):
+
+```bash
+python scripts/train_risk_model.py path/to/dataset.csv
+```
 
 ## Pop-ups and redirects in browsers (what helps and what doesn't)
 
@@ -59,6 +83,6 @@ YouTube changes its UI often (the Shorts/banner ids shipped as defaults are best
 
 ## Privacy
 
-No analytics, no ads, no accounts. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Use *Export* in Settings to move your rules/feeds/settings between phones.
+No analytics, no ads, no accounts, and no background telemetry. The **Check for Updates** button in **ENGINE → About** only contacts GitHub (`releases/latest`) when you manually tap it. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Use *Export* in Settings to move your rules/feeds/settings between phones.
 
-See `CHANGELOG.md` for everything that changed in 3.0.0.
+See `CHANGELOG.md` for full release notes and recent changes.

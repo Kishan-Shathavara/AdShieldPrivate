@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Auto reset network** (`AutoResetNetworkCard.kt`, `network/NetworkResetMonitor.kt`, `network/NetworkResetPolicy.kt`, `network/AirplaneModeToggler.kt`):
+  - Toggle under **ENGINE → Network & Encryption** that automatically cycles Airplane Mode ON and OFF when mobile network is lost (ignores VPN interface and skips while on Wi-Fi/Ethernet, manual Airplane Mode, or single-SIM `SIM_STATE_ABSENT`).
+  - Selectable durations (`5, 10, 15, 20, 30, 45 s`) for both **Wait before Airplane Mode ON** (default `10 s`) and **Turn Airplane Mode OFF after** (default `5 s`).
+  - Dual backend for Android 10+: **Root (`su`)** (`cmd connectivity airplane-mode` / API 29 fallback, works with screen off) and **Accessibility Quick Settings** fallback via `YouTubeAdSkipService.toggleAirplaneModeTile()` (with retry & page-2 swipe).
+  - Safety & observability: `MAX_CONSECUTIVE_RESETS = 4` retry cap, 30 s+ modem registration cooldown, Airplane Mode OFF retry loop, daily reset counter & last-reset timestamp, optional quiet reset notification, and a **Test reset** button.
+  - Wired into `MainActivity`, `BootReceiver`, `AdBlockVpnService`, `YouTubeAdSkipService`, `AdShieldPreferences`, and `SettingsBackup`.
+- **On-Device ML Risk Scorer** (`security/OnDeviceRiskModel.kt`, `scripts/train_risk_model.py`):
+  - Pure-Kotlin, zero-dependency, 100% offline logistic regression scorer evaluating Shannon entropy, length, digit ratio, digit-letter alternation, hyphens, subdomain depth, consonant runs, vowel deficit, rare DGA bigrams, TLD priors, tracker/phishing tokens, and URL structure.
+  - Integrated as Stage 2 in `DomainDecision` (DNS) and Stage 4 in `ThreatClassifier` (URLs, respecting `SAFE_SYSTEM_ALLOWLIST`).
+  - Configurable **ML Risk Sensitivity** chips in **ENGINE**: `Relaxed (88)`, `Balanced (82)`, and `Strict (72)` (persisted and included in `SettingsBackup`).
+  - Shows `ML Risk: XX/100 • reasons…` on `AI-DETECTED` entries in `LogsTab` as well as in `QuarantineActivity`.
+  - Added pure Python 3 stdlib offline trainer (`scripts/train_risk_model.py`) to fit weights from labeled CSV data and output Kotlin constants.
+- **One-tap `Restart VPN` banner** in `MainActivity.kt` backed by atomic `AdBlockVpnService.ACTION_RESTART` whenever bypassed apps change while the VPN is running.
+- **Opt-in `Check for Updates` button** (`util/UpdateChecker.kt`) in the About card targeting `Kishan-Shathavara/AdShieldPrivate` `releases/latest` only when tapped.
+- **Unit tests:** added `NetworkResetPolicyTest.kt`, `OnDeviceRiskModelTest.kt`, and `UpdateCheckerTest.kt`.
+
+### Changed / Fixed
+- **CI / GitHub Actions (`.github/workflows/build_apk.yml`):**
+  - Marked `gradlew` executable (`100644 => 100755`) to fix exit code 126 (`Permission denied`) on `ubuntu-latest`.
+  - Upgraded actions to Node.js 24 releases (`actions/checkout@v6`, `actions/setup-java@v5`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`).
+  - Enabled automatic publishing to **Latest GitHub Releases** (`--latest`, `--clobber` on re-run) on every push to `main`/`master` (and by default on `workflow_dispatch`), complete with version/commit metadata, SHA-256 checksum, direct APK download URL, Android 10+ install instructions, and signing notice.
+- **Compose Lint:** fixed `NonObservableLocale` error by replacing `Locale.getDefault()` with `LocalLocale.current.platformLocale` in `AutoResetNetworkCard.kt` and `LogsTab.kt` (verified with `lintRelease`).
+- **Lifecycle refreshes:** battery optimization status (`DashboardTab`), `WRITE_SECURE_SETTINGS` self-toggle (`PrivacyToolsCard`), and root/reset stats (`AutoResetNetworkCard`) now refresh on `ON_RESUME`.
+- **Performance:** cached `ConnectivityManager` as a lazy field in `AdBlockVpnService` instead of calling `getSystemService()` per DNS packet.
+- **Maintainability:** split `MainActivity.kt` (~2,300 lines) into `MainActivity.kt`, `DashboardTab.kt`, `LogsTab.kt`, `RulesTab.kt`, `SettingsTab.kt`, and `Dialogs.kt`.
+
 ## 3.4.0 - Comprehensive Ad-Blocking Fixes (YouTube Pre/Mid-Roll, Pop-ups & Center-Screen Ads)
 - **YouTube Pre-roll & Mid-roll Ads:**
   - Expanded `Selectors.kt` with modern YouTube skip button IDs (`skip_ad_button_text`, `ad_skip_button_modern`, `modern_skip_ad_button_text`, `skip_ad_renderable`, `ad_skip_view`, `ad_skip_button`, `skip_modern`).
