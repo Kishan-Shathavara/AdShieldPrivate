@@ -30,6 +30,22 @@ object AdShieldPreferences {
     private const val KEY_CENTER_AD_CLOSER = "key_center_ad_closer"
     private const val KEY_BROWSER_POPUP_SHIELD = "key_browser_popup_shield"
     private const val KEY_LINK_GUARDIAN = "key_link_guardian_enabled"
+    private const val KEY_AUTO_RESET_NETWORK = "key_auto_reset_network"
+    private const val KEY_AUTO_RESET_WAIT_SEC = "key_auto_reset_wait_sec"
+    private const val KEY_AUTO_RESET_OFF_DELAY_SEC = "key_auto_reset_off_delay_sec"
+    private const val KEY_AUTO_RESET_NOTIFY = "key_auto_reset_notify"
+    private const val KEY_AUTO_RESET_COUNT_DAY = "key_auto_reset_count_day"
+    private const val KEY_AUTO_RESET_COUNT = "key_auto_reset_count"
+    private const val KEY_AUTO_RESET_LAST_TS = "key_auto_reset_last_ts"
+    private const val KEY_ML_SENSITIVITY = "key_ml_sensitivity"
+
+    val AUTO_RESET_DURATION_OPTIONS = com.kishan.adshield.network.NetworkResetPolicy.DURATION_OPTIONS
+    const val DEFAULT_AUTO_RESET_WAIT_SEC = com.kishan.adshield.network.NetworkResetPolicy.DEFAULT_WAIT_BEFORE_ON_SEC
+    const val DEFAULT_AUTO_RESET_OFF_DELAY_SEC = com.kishan.adshield.network.NetworkResetPolicy.DEFAULT_AIRPLANE_OFF_DELAY_SEC
+    const val ML_SENSITIVITY_RELAXED = "RELAXED"
+    const val ML_SENSITIVITY_BALANCED = "BALANCED"
+    const val ML_SENSITIVITY_STRICT = "STRICT"
+    val ML_SENSITIVITY_OPTIONS = listOf(ML_SENSITIVITY_RELAXED, ML_SENSITIVITY_BALANCED, ML_SENSITIVITY_STRICT)
 
     const val DEFAULT_CUSTOM_DNS = "94.140.14.14"
     private const val ADGUARD_IP = "94.140.14.14"
@@ -254,4 +270,79 @@ object AdShieldPreferences {
     fun isLinkGuardianEnabled(context: Context) = prefs(context).getBoolean(KEY_LINK_GUARDIAN, true)
     fun setLinkGuardianEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_LINK_GUARDIAN, enabled).apply()
+
+    /** Auto reset network by cycling Airplane Mode ON/OFF when mobile network drops. */
+    fun isAutoResetNetworkEnabled(context: Context) = prefs(context).getBoolean(KEY_AUTO_RESET_NETWORK, false)
+    fun setAutoResetNetworkEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_AUTO_RESET_NETWORK, enabled).apply()
+
+    /** Delay (seconds) to wait after losing mobile network before enabling Airplane Mode. */
+    fun getAutoResetWaitSec(context: Context): Int =
+        sanitizeAutoResetDuration(prefs(context).getInt(KEY_AUTO_RESET_WAIT_SEC, DEFAULT_AUTO_RESET_WAIT_SEC), DEFAULT_AUTO_RESET_WAIT_SEC)
+
+    fun setAutoResetWaitSec(context: Context, seconds: Int) =
+        prefs(context).edit().putInt(KEY_AUTO_RESET_WAIT_SEC, sanitizeAutoResetDuration(seconds, DEFAULT_AUTO_RESET_WAIT_SEC)).apply()
+
+    /** Duration (seconds) to keep Airplane Mode ON before turning it back OFF. */
+    fun getAutoResetOffDelaySec(context: Context): Int =
+        sanitizeAutoResetDuration(prefs(context).getInt(KEY_AUTO_RESET_OFF_DELAY_SEC, DEFAULT_AUTO_RESET_OFF_DELAY_SEC), DEFAULT_AUTO_RESET_OFF_DELAY_SEC)
+
+    fun setAutoResetOffDelaySec(context: Context, seconds: Int) =
+        prefs(context).edit().putInt(KEY_AUTO_RESET_OFF_DELAY_SEC, sanitizeAutoResetDuration(seconds, DEFAULT_AUTO_RESET_OFF_DELAY_SEC)).apply()
+
+    fun sanitizeAutoResetDuration(seconds: Int, fallback: Int): Int =
+        com.kishan.adshield.network.NetworkResetPolicy.sanitizeDuration(seconds, fallback)
+
+    /** Quiet notification whenever Auto reset network cycles Airplane Mode. */
+    fun isAutoResetNotifyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_RESET_NOTIFY, true)
+
+    fun setAutoResetNotifyEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_AUTO_RESET_NOTIFY, enabled).apply()
+
+    private fun todayKey(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    fun getAutoResetCountToday(context: Context): Int {
+        val p = prefs(context)
+        return if (p.getString(KEY_AUTO_RESET_COUNT_DAY, null) == todayKey()) p.getInt(KEY_AUTO_RESET_COUNT, 0) else 0
+    }
+
+    fun getAutoResetLastTimestamp(context: Context): Long =
+        prefs(context).getLong(KEY_AUTO_RESET_LAST_TS, 0L)
+
+    fun recordAutoResetCompleted(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        val p = prefs(context)
+        val today = todayKey()
+        val prev = if (p.getString(KEY_AUTO_RESET_COUNT_DAY, null) == today) p.getInt(KEY_AUTO_RESET_COUNT, 0) else 0
+        p.edit()
+            .putString(KEY_AUTO_RESET_COUNT_DAY, today)
+            .putInt(KEY_AUTO_RESET_COUNT, prev + 1)
+            .putLong(KEY_AUTO_RESET_LAST_TS, nowMs)
+            .apply()
+    }
+
+    /** On-device ML risk scorer sensitivity: RELAXED (88), BALANCED (82), STRICT (72). */
+    fun getMlSensitivity(context: Context): String {
+        val v = prefs(context).getString(KEY_ML_SENSITIVITY, ML_SENSITIVITY_BALANCED) ?: ML_SENSITIVITY_BALANCED
+        return if (v in ML_SENSITIVITY_OPTIONS) v else ML_SENSITIVITY_BALANCED
+    }
+
+    fun setMlSensitivity(context: Context, value: String) {
+        val clean = if (value in ML_SENSITIVITY_OPTIONS) value else ML_SENSITIVITY_BALANCED
+        prefs(context).edit().putString(KEY_ML_SENSITIVITY, clean).apply()
+        try { com.kishan.adshield.security.ThreatClassifier.clearCache() } catch (_: Throwable) {}
+    }
+
+    fun getMlDomainThreshold(context: Context): Int = when (getMlSensitivity(context)) {
+        ML_SENSITIVITY_RELAXED -> com.kishan.adshield.security.OnDeviceRiskModel.DOMAIN_THRESHOLD_RELAXED
+        ML_SENSITIVITY_STRICT -> com.kishan.adshield.security.OnDeviceRiskModel.DOMAIN_THRESHOLD_STRICT
+        else -> com.kishan.adshield.security.OnDeviceRiskModel.DOMAIN_THRESHOLD_BALANCED
+    }
+
+    fun getMlUrlThreshold(context: Context): Int = when (getMlSensitivity(context)) {
+        ML_SENSITIVITY_RELAXED -> com.kishan.adshield.security.OnDeviceRiskModel.URL_THRESHOLD_RELAXED
+        ML_SENSITIVITY_STRICT -> com.kishan.adshield.security.OnDeviceRiskModel.URL_THRESHOLD_STRICT
+        else -> com.kishan.adshield.security.OnDeviceRiskModel.URL_THRESHOLD_BALANCED
+    }
 }

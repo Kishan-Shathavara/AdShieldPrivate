@@ -163,7 +163,12 @@ object BlocklistManager {
     /** Returns Pair<isBlocked, reason> where reason is BLOCKLIST, AI-DETECTED or ALLOWED. */
     fun evaluateDomain(context: Context, domain: String): Pair<Boolean, String> {
         val snap = snapshot
-        val result = DomainDecision.decide(domain, snap, AdShieldPreferences.isHeuristicAiEnabled(context))
+        val result = DomainDecision.decide(
+            domain,
+            snap,
+            AdShieldPreferences.isHeuristicAiEnabled(context),
+            mlDomainThreshold = AdShieldPreferences.getMlDomainThreshold(context)
+        )
 
         if (result.blocked && result.reason == "AI-DETECTED") {
             val clean = DomainDecision.normalize(domain)

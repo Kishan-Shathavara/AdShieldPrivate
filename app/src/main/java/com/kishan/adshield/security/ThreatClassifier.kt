@@ -68,6 +68,27 @@ object ThreatClassifier {
             return verdict
         }
 
+        // 4. Stage-2 On-Device ML Risk Scorer (100% offline; skipped for built-in safe allowlist)
+        if (com.kishan.adshield.util.AdShieldPreferences.isHeuristicAiEnabled(context) &&
+            !com.kishan.adshield.data.DomainDecision.isSafeAllowlisted(host)
+        ) {
+            val mlAssessment = OnDeviceRiskModel.scoreUrl(
+                urlString,
+                threshold = com.kishan.adshield.util.AdShieldPreferences.getMlUrlThreshold(context)
+            )
+            if (mlAssessment.isHighRisk) {
+                val verdict = ThreatVerdict(
+                    isMalicious = true,
+                    threatType = "On-Device ML Risk Detection",
+                    details = mlAssessment.summary("Suspicious domain/URL structure"),
+                    riskScore = mlAssessment.riskScore,
+                    targetUrl = urlString
+                )
+                verdictCache.put(urlString, verdict)
+                return verdict
+            }
+        }
+
         val clean = ThreatVerdict.clean(urlString)
         verdictCache.put(urlString, clean)
         return clean

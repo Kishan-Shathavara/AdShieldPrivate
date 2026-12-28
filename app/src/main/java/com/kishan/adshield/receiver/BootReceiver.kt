@@ -37,6 +37,13 @@ class BootReceiver : BroadcastReceiver() {
                 Log.e(TAG, "Failed to schedule sync worker on boot", e)
             }
 
+            // Start Auto reset network monitor if enabled by user
+            try {
+                com.kishan.adshield.network.NetworkResetMonitor.syncWithPreferences(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start network reset monitor on boot", e)
+            }
+
             // Auto-start VPN if enabled by user in Settings and VPN permission was previously granted
             // After an app update the running VPN is killed: bring it back if it was running.
             val wasRunning = action == Intent.ACTION_MY_PACKAGE_REPLACED && AdShieldPreferences.isVpnEnabled(context)

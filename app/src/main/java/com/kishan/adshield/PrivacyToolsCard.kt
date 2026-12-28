@@ -24,6 +24,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.AccessibilityToggler
 import com.kishan.adshield.data.AppDatabase
@@ -90,7 +93,17 @@ fun PrivacyToolsCard() {
     var selectorsUrl by remember { mutableStateOf(AdShieldPreferences.getSelectorsUrl(context)) }
     var selectorsValid by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
-    val canSelfToggle = remember { AccessibilityToggler.canWriteSecureSettings(context) }
+    var canSelfToggle by remember { mutableStateOf(AccessibilityToggler.canWriteSecureSettings(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canSelfToggle = AccessibilityToggler.canWriteSecureSettings(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) scope.launch(Dispatchers.IO) {

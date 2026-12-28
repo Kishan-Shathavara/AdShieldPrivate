@@ -48,6 +48,7 @@ class AdBlockVpnService : VpnService() {
         private const val TAG = "AdBlockVpnService"
         const val ACTION_START = "com.kishan.adshield.START_VPN"
         const val ACTION_STOP = "com.kishan.adshield.STOP_VPN"
+        const val ACTION_RESTART = "com.kishan.adshield.RESTART_VPN"
         const val ACTION_UPDATE_NOTIFICATION = "com.kishan.adshield.UPDATE_NOTIFICATION"
         const val ACTION_PAUSE = "com.kishan.adshield.PAUSE_VPN"
         const val ACTION_RESUME = "com.kishan.adshield.RESUME_VPN"
@@ -82,6 +83,9 @@ class AdBlockVpnService : VpnService() {
     private val stopping = AtomicBoolean(false)
     private val logChannel = Channel<DnsLog>(capacity = 2000, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val appLabelCache = ConcurrentHashMap<Int, Pair<String, String>>()
+    private val connectivityManager by lazy {
+        getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var pausedUntil = 0L
@@ -94,6 +98,14 @@ class AdBlockVpnService : VpnService() {
             ACTION_STOP -> {
                 stopVpn()
                 return START_NOT_STICKY
+            }
+            ACTION_RESTART -> {
+                if (!refreshForeground()) {
+                    stopVpn()
+                    return START_NOT_STICKY
+                }
+                restartVpn()
+                return START_STICKY
             }
             ACTION_PAUSE -> {
                 if (isRunningFlow.value) pause(intent.getIntExtra(EXTRA_PAUSE_MINUTES, DEFAULT_PAUSE_MINUTES))
@@ -292,6 +304,7 @@ class AdBlockVpnService : VpnService() {
             vpnInterface = iface
             isRunningFlow.value = true
             AdShieldPreferences.setVpnEnabled(app, true)
+            com.kishan.adshield.network.NetworkResetMonitor.syncWithPreferences(app)
 
             val logJob = launch { runLogWriter() }
             try {
@@ -300,6 +313,18 @@ class AdBlockVpnService : VpnService() {
                 logJob.cancel()
                 stopVpn() // also covers the loop dying on its own (revocation, I/O error)
             }
+        }
+    }
+
+    private fun restartVpn() {
+        val oldJob = loopJob
+        stopping.set(true)
+        try { vpnInterface?.close() } catch (_: Exception) {}
+        vpnInterface = null
+        serviceScope.launch {
+            try { oldJob?.cancelAndJoin() } catch (_: Exception) {}
+            stopping.set(false)
+            startVpn()
         }
     }
 
@@ -403,10 +428,9 @@ class AdBlockVpnService : VpnService() {
 
     private fun resolveOriginatingApp(parsed: DnsPacketParser.ParsedDnsPacket): Pair<String, String> {
         return try {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val local = DnsPacketParser.toInetSocketAddress(parsed.sourceIp, parsed.sourcePort)
             val remote = DnsPacketParser.toInetSocketAddress(parsed.destIp, parsed.destPort)
-            val uid = cm.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
+            val uid = connectivityManager.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote)
             when {
                 uid == android.os.Process.INVALID_UID -> Pair("App / Browser", "unknown")
                 uid <= 0 -> Pair("Android System", "android")

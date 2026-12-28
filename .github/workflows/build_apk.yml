@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Also publish the APK as a GitHub Release (needs signing secrets)"
+        description: "Publish the APK to GitHub Releases (Latest)"
         type: boolean
-        default: false
+        default: true
 
 # Least privilege: the build only needs to read the repo.
 permissions:
@@ -23,9 +23,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       stable: ${{ steps.signing.outputs.stable }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
+
+      - name: Read app version
+        id: meta
+        run: |
+          VERSION_NAME="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="${VERSION_NAME:-unknown}"
+          VERSION_CODE=$(( ${{ github.run_number }} + 100 ))
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -92,7 +103,7 @@ jobs:
   # Separate job so only the release step gets write access.
   release:
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release && needs.build.outputs.stable == 'true' }}
+    if: ${{ github.event_name == 'push' || inputs.publish_release }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,13 +111,60 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: AdShield-Release-APK
-      - name: Publish GitHub Release
+      - name: Publish to Latest GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+          STABLE: ${{ needs.build.outputs.stable }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
         run: |
-          TAG="build-${{ github.run_number }}"
-          cp app-release.apk "AdShield-${TAG}.apk"
-          gh release create "$TAG" "AdShield-${TAG}.apk" \
-            --repo "${{ github.repository }}" \
-            --title "AdShield build ${{ github.run_number }}" \
-            --notes "Signed release build from commit ${{ github.sha }}."
+          set -euo pipefail
+          TAG="build-${RUN_NUMBER}"
+          APK_NAME="AdShield-Private-v${VERSION_NAME}-${TAG}.apk"
+          cp app-release.apk "$APK_NAME"
+          SHA256="$(sha256sum "$APK_NAME" | awk '{print $1}')"
+          DOWNLOAD_URL="https://github.com/${REPO}/releases/download/${TAG}/${APK_NAME}"
+          LATEST_URL="https://github.com/${REPO}/releases/latest"
+
+          if [ "$STABLE" = "true" ]; then
+            SIGNING_NOTE="Signed with the **stable release key** — installs directly over previous stable builds without losing your settings, VPN permission, or Accessibility setup."
+          else
+            SIGNING_NOTE="Signed with a **temporary throwaway key** (repository signing secrets \`KEYSTORE_B64\`, \`KS_PASS\`, \`KEY_PASS\` were not configured). Uninstall any previous build before installing this APK."
+          fi
+
+          cat > release-notes.md <<EOF
+          ## AdShield Private v${VERSION_NAME} (${TAG})
+
+          - **Version:** \`v${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)
+          - **Commit:** \`${SHA}\`
+          - **APK File:** \`${APK_NAME}\`
+          - **SHA-256:** \`${SHA256}\`
+
+          ### Download & Install Instructions
+          1. **Download** the APK from **Assets** below (or directly: ${DOWNLOAD_URL}).
+          2. On your Android device (Android 10+), open the downloaded \`${APK_NAME}\` file.
+          3. If prompted, allow **Install unknown apps** for your browser or file manager.
+          4. Tap **Install** (or **Update**).
+          5. Open **AdShield Private**, tap **ENGAGE ADSHIELD FIREWALL**, and accept the VPN permission prompt.
+          6. *(Optional)* Enable **AdShield Accessibility Service** in Android Settings for YouTube/media ad-skipping and non-root **Auto reset network**.
+
+          ### Signing Note
+          ${SIGNING_NOTE}
+
+          Always find the newest build at: ${LATEST_URL}
+          EOF
+
+          TITLE="AdShield Private v${VERSION_NAME} (${TAG})"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_NAME" --repo "$REPO" --clobber
+            gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release-notes.md --latest
+          else
+            gh release create "$TAG" "$APK_NAME" \
+              --repo "$REPO" \
+              --title "$TITLE" \
+              --notes-file release-notes.md \
+              --latest
+          fi

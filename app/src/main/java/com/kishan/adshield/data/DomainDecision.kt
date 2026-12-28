@@ -57,12 +57,23 @@ object DomainDecision {
 
     fun normalize(domain: String): String = domain.lowercase().trimEnd('.')
 
+    /** True if [domain] or any of its parent domains is in the built-in safe allowlist. */
+    fun isSafeAllowlisted(domain: String, safe: Set<String> = SAFE_SYSTEM_ALLOWLIST): Boolean {
+        var c: String? = normalize(domain)
+        while (c != null) {
+            if (safe.contains(c)) return true
+            c = parentOf(c)
+        }
+        return false
+    }
+
     fun decide(
         domain: String,
         m: MatchSets,
         heuristicEnabled: Boolean,
         seeds: Set<String> = SEEDS,
-        safe: Set<String> = SAFE_SYSTEM_ALLOWLIST
+        safe: Set<String> = SAFE_SYSTEM_ALLOWLIST,
+        mlDomainThreshold: Int = com.kishan.adshield.security.OnDeviceRiskModel.DOMAIN_BLOCK_THRESHOLD
     ): Result {
         val clean = normalize(domain)
         if (clean.isEmpty()) return ALLOWED
@@ -82,6 +93,9 @@ object DomainDecision {
             if (seeds.contains(c) || m.feed.contains(c)) return BLOCKLIST
             c = parentOf(c)
         }
-        return if (heuristicEnabled && AdHeuristic.looksLikeAd(clean)) AI else ALLOWED
+        if (!heuristicEnabled) return ALLOWED
+        if (AdHeuristic.looksLikeAd(clean)) return AI
+        // Stage 2: offline on-device ML risk scorer for unknown domains (conservative threshold).
+        return if (com.kishan.adshield.security.OnDeviceRiskModel.scoreDomain(clean, mlDomainThreshold).isHighRisk) AI else ALLOWED
     }
 }

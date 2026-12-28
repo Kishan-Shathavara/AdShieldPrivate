@@ -1,0 +1,167 @@
+package com.kishan.adshield.network
+
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Log
+import com.kishan.adshield.accessibility.YouTubeAdSkipService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Toggles Airplane Mode on Android 10+ using the best available mechanism:
+ *  1. Root (`su`): works even when the screen is off or locked.
+ *  2. Accessibility Quick Settings tile (via [YouTubeAdSkipService]): works without root when the
+ *     screen is on and the Airplane/Aeroplane mode tile is available in Quick Settings.
+ *
+ * Note: Android 10+ forbids regular apps from sending `ACTION_AIRPLANE_MODE_CHANGED` (protected
+ * broadcast), so WRITE_SECURE_SETTINGS alone cannot toggle the cellular radio reliably.
+ */
+object AirplaneModeToggler {
+    private const val TAG = "AirplaneModeToggler"
+    private const val ROOT_CMD_TIMEOUT_SEC = 5L
+
+    enum class Method { ROOT, ACCESSIBILITY, UNAVAILABLE }
+
+    @Volatile
+    private var cachedRootAvailable: Boolean? = null
+
+    fun isAirplaneModeOn(context: Context): Boolean = try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+    } catch (_: Exception) {
+        false
+    }
+
+    fun isScreenInteractive(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isInteractive
+    }
+
+    /** Fast check for su binary presence without prompting the user. */
+    fun hasSuBinary(): Boolean {
+        cachedRootAvailable?.let { return it }
+        val paths = listOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/su/bin/su",
+            "/system/app/Superuser.apk",
+            "/vendor/bin/su"
+        )
+        val found = paths.any {
+            try { File(it).exists() } catch (_: Exception) { false }
+        }
+        cachedRootAvailable = found
+        return found
+    }
+
+    fun getActiveMethod(context: Context): Method = when {
+        hasSuBinary() -> Method.ROOT
+        YouTubeAdSkipService.instance != null -> Method.ACCESSIBILITY
+        else -> Method.UNAVAILABLE
+    }
+
+    fun setAirplaneMode(
+        context: Context,
+        enable: Boolean,
+        onResult: (success: Boolean, message: String) -> Unit
+    ) {
+        val app = context.applicationContext ?: context
+        if (isAirplaneModeOn(app) == enable) {
+            onResult(true, if (enable) "Airplane Mode already ON" else "Airplane Mode already OFF")
+            return
+        }
+
+        if (hasSuBinary()) {
+            // Callers invoking from IO should prefer setAirplaneModeSuspend; here we spawn safely.
+            Thread({
+                val ok = toggleViaRootBlocking(app, enable)
+                if (ok) {
+                    onResult(true, "Root toggled Airplane Mode ${if (enable) "ON" else "OFF"}")
+                } else {
+                    // Fall back to Accessibility if root command was denied.
+                    tryAccessibility(app, enable, onResult)
+                }
+            }, "adshield-airplane-root").apply { isDaemon = true }.start()
+            return
+        }
+
+        tryAccessibility(app, enable, onResult)
+    }
+
+    suspend fun setAirplaneModeSuspend(context: Context, enable: Boolean): Pair<Boolean, String> =
+        withContext(Dispatchers.IO) {
+            val app = context.applicationContext ?: context
+            if (isAirplaneModeOn(app) == enable) {
+                return@withContext true to (if (enable) "Airplane Mode already ON" else "Airplane Mode already OFF")
+            }
+            if (hasSuBinary()) {
+                if (toggleViaRootBlocking(app, enable)) {
+                    return@withContext true to "Root toggled Airplane Mode ${if (enable) "ON" else "OFF"}"
+                }
+            }
+            var result: Pair<Boolean, String> = false to "Unavailable"
+            val latch = java.util.concurrent.CountDownLatch(1)
+            tryAccessibility(app, enable) { ok, msg ->
+                result = ok to msg
+                latch.countDown()
+            }
+            val finished = try { latch.await(8, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
+            if (!finished) false to "Timed out toggling Airplane Mode" else result
+        }
+
+    private fun tryAccessibility(
+        context: Context,
+        enable: Boolean,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        val service = YouTubeAdSkipService.instance
+        if (service == null) {
+            onResult(false, "Enable Accessibility Service (or root) to toggle Airplane Mode")
+            return
+        }
+        if (!isScreenInteractive(context)) {
+            onResult(false, "Screen is off — Accessibility cannot open Quick Settings")
+            return
+        }
+        service.toggleAirplaneModeTile(enable, onResult)
+    }
+
+    private fun toggleViaRootBlocking(context: Context, enable: Boolean): Boolean {
+        val commands = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            commands.add("cmd connectivity airplane-mode ${if (enable) "enable" else "disable"}")
+        }
+        val flag = if (enable) 1 else 0
+        commands.add(
+            "settings put global airplane_mode_on $flag && " +
+                "am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $enable"
+        )
+
+        for (cmd in commands) {
+            try {
+                val proc = ProcessBuilder("su", "-c", cmd)
+                    .redirectErrorStream(true)
+                    .start()
+                val finished = proc.waitFor(ROOT_CMD_TIMEOUT_SEC, TimeUnit.SECONDS)
+                if (!finished) {
+                    proc.destroyForcibly()
+                    continue
+                }
+                if (proc.exitValue() == 0) {
+                    // Wait briefly for Settings.Global to reflect the change.
+                    repeat(6) {
+                        if (isAirplaneModeOn(context) == enable) return true
+                        Thread.sleep(150)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Root airplane command failed: ${e.message}")
+            }
+        }
+        return isAirplaneModeOn(context) == enable
+    }
+}
