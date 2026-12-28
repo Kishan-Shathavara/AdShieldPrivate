@@ -39,6 +39,8 @@ object NetworkResetMonitor {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val timerToken = Any()
+    private val pollToken = Any()
+    private const val POLL_INTERVAL_MS = 5_000L
 
     @Volatile private var appContext: Context? = null
     @Volatile private var isMonitoring = false
@@ -47,10 +49,20 @@ object NetworkResetMonitor {
     @Volatile private var activeResetMode = AdShieldPreferences.AUTO_RESET_MODE_AIRPLANE
     @Volatile private var cooldownUntilElapsedMs = 0L
     @Volatile private var consecutiveResets = 0
+    @Volatile private var lastCellularValidated = true
 
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var waitSecondsLeft = 0
     private var offSecondsLeft = 0
+    private var currentIsManualTest = false
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            if (!isMonitoring) return
+            evaluateNetworkState()
+            mainHandler.postDelayed(this, pollToken, POLL_INTERVAL_MS)
+        }
+    }
 
     fun syncWithPreferences(context: Context) {
         val app = context.applicationContext ?: context
@@ -104,6 +116,8 @@ object NetworkResetMonitor {
             callback = cb
             isMonitoring = true
             statusFlow.value = "Monitoring mobile network"
+            mainHandler.removeCallbacksAndMessages(pollToken)
+            mainHandler.postDelayed(pollRunnable, pollToken, POLL_INTERVAL_MS)
             mainHandler.post { evaluateNetworkState() }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to register network callback: ${e.message}")
@@ -115,6 +129,7 @@ object NetworkResetMonitor {
     private fun stop(context: Context) {
         val app = context.applicationContext ?: context
         mainHandler.removeCallbacksAndMessages(timerToken)
+        mainHandler.removeCallbacksAndMessages(pollToken)
         callback?.let { cb ->
             try {
                 val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -151,6 +166,7 @@ object NetworkResetMonitor {
 
     private fun buildSnapshot(app: Context): NetworkResetPolicy.Snapshot {
         var hasCellular = false
+        var hasCellularUnvalidated = false
         var hasNonCellular = false
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         if (cm != null) {
@@ -162,10 +178,21 @@ object NetworkResetMonitor {
                 when {
                     caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> hasNonCellular = true
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> hasCellular = true
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
+                        // Treat unvalidated cellular (stuck 4G / dead tower / "no internet") as dropped,
+                        // unless it is explicitly a carrier captive portal (e.g. recharge page).
+                        val isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        val isCaptive = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+                        if (isValidated || isCaptive) {
+                            hasCellular = true
+                        } else {
+                            hasCellularUnvalidated = true
+                        }
+                    }
                 }
             }
         }
+        lastCellularValidated = !hasCellularUnvalidated
 
         val simAbsent = isSimDefinitivelyAbsent(app)
         val airplaneOn = AirplaneModeToggler.isAirplaneModeOn(app)
@@ -238,7 +265,8 @@ object NetworkResetMonitor {
             return
         }
 
-        statusFlow.value = "No network — Airplane Mode ON in ${waitSecondsLeft}s"
+        val reasonPrefix = if (lastCellularValidated) "No network" else "No internet on mobile data"
+        statusFlow.value = "$reasonPrefix — Airplane Mode ON in ${waitSecondsLeft}s"
         waitSecondsLeft--
         mainHandler.postDelayed({ tickWaitCountdown(app) }, timerToken, 1_000L)
     }
@@ -246,6 +274,7 @@ object NetworkResetMonitor {
     private fun activateAirplaneMode(app: Context, isManualTest: Boolean) {
         isResetting = true
         isResettingFlow.value = true
+        currentIsManualTest = isManualTest
         val mode = AdShieldPreferences.getAutoResetMode(app)
         activeResetMode = mode
         val modeLabel = when (mode) {
@@ -309,22 +338,32 @@ object NetworkResetMonitor {
                 isResetting = false
                 isResettingFlow.value = false
                 waitSecondsLeft = 0
+                val wasManual = currentIsManualTest
+                currentIsManualTest = false
                 val waitSec = AdShieldPreferences.getAutoResetWaitSec(app)
-                cooldownUntilElapsedMs = SystemClock.elapsedRealtime() + NetworkResetPolicy.nextCooldownMs(waitSec)
+                if (!wasManual) {
+                    cooldownUntilElapsedMs = SystemClock.elapsedRealtime() + NetworkResetPolicy.nextCooldownMs(waitSec)
+                }
                 if (ok) {
                     val now = System.currentTimeMillis()
-                    AdShieldPreferences.recordAutoResetCompleted(app, now)
-                    refreshStats(app)
-                    consecutiveResets++
+                    if (!wasManual) {
+                        AdShieldPreferences.recordAutoResetCompleted(app, now)
+                        refreshStats(app)
+                        consecutiveResets++
+                    }
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(now))
-                    statusFlow.value = if (consecutiveResets >= NetworkResetPolicy.MAX_CONSECUTIVE_RESETS) {
+                    statusFlow.value = if (wasManual) {
+                        "Test reset done at $time"
+                    } else if (consecutiveResets >= NetworkResetPolicy.MAX_CONSECUTIVE_RESETS) {
                         "Paused after ${NetworkResetPolicy.MAX_CONSECUTIVE_RESETS} resets (last at $time)"
                     } else {
                         "Network reset done at $time"
                     }
-                    postResetNotification(app, time, AdShieldPreferences.getAutoResetCountToday(app))
+                    if (!wasManual) {
+                        postResetNotification(app, time, AdShieldPreferences.getAutoResetCountToday(app))
+                    }
                     // Re-check after cooldown so dead zones retry politely up to MAX_CONSECUTIVE_RESETS.
-                    if (isMonitoring && consecutiveResets < NetworkResetPolicy.MAX_CONSECUTIVE_RESETS) {
+                    if (isMonitoring && !wasManual && consecutiveResets < NetworkResetPolicy.MAX_CONSECUTIVE_RESETS) {
                         mainHandler.postDelayed({ evaluateNetworkState() }, timerToken, NetworkResetPolicy.nextCooldownMs(waitSec))
                     }
                 } else {
