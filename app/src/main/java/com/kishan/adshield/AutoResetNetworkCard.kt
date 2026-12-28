@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,7 +31,6 @@ import com.kishan.adshield.ui.theme.AdShieldColors
 import com.kishan.adshield.util.AdShieldPreferences
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * Settings card for "Auto reset network": toggles Airplane Mode ON/OFF automatically when
@@ -189,9 +189,9 @@ fun AutoResetNetworkCard() {
                             val (countToday, lastTs) = resetStats
                             if (countToday > 0 || lastTs > 0L) {
                                 Spacer(Modifier.height(3.dp))
-                                val lastFormatted = if (lastTs > 0L) {
-                                    SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(lastTs))
-                                } else "—"
+                                val platformLocale = LocalLocale.current.platformLocale
+                                val timeFormat = remember(platformLocale) { SimpleDateFormat("HH:mm:ss", platformLocale) }
+                                val lastFormatted = if (lastTs > 0L) timeFormat.format(Date(lastTs)) else "—"
                                 Text(
                                     text = "Resets today: $countToday • Last: $lastFormatted",
                                     fontSize = 11.sp,
