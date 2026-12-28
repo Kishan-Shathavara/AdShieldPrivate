@@ -251,7 +251,9 @@ object ShizukuManager {
             val finish: (T?) -> Unit = { value ->
                 if (completed.compareAndSet(false, true)) {
                     mainHandler.removeCallbacksAndMessages(connection)
-                    try { Shizuku.unbindUserService(args, connection, true) } catch (_: Throwable) {}
+                    try { Shizuku.unbindUserService(args, connection, true) } catch (e: Throwable) {
+                        Log.w(TAG, "unbindUserService failed: ${e.message}")
+                    }
                     if (cont.isActive) cont.resume(value)
                 }
             }
@@ -281,7 +283,9 @@ object ShizukuManager {
             cont.invokeOnCancellation {
                 if (completed.compareAndSet(false, true)) {
                     mainHandler.removeCallbacksAndMessages(connection)
-                    try { Shizuku.unbindUserService(args, connection, true) } catch (_: Throwable) {}
+                    try { Shizuku.unbindUserService(args, connection, true) } catch (e: Throwable) {
+                        Log.w(TAG, "unbindUserService (cancel) failed: ${e.message}")
+                    }
                 }
             }
 
@@ -313,7 +317,9 @@ object ShizukuManager {
         val finish: (Boolean, String) -> Unit = { ok, msg ->
             if (completed.compareAndSet(false, true)) {
                 mainHandler.removeCallbacksAndMessages(connection)
-                try { Shizuku.unbindUserService(args, connection, true) } catch (_: Throwable) {}
+                try { Shizuku.unbindUserService(args, connection, true) } catch (e: Throwable) {
+                    Log.w(TAG, "unbindUserService (async) failed: ${e.message}")
+                }
                 onResult(ok, msg)
             }
         }

@@ -230,7 +230,8 @@ class AdBlockVpnService : VpnService() {
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.notify(NOTIFICATION_ID, buildNotification(statusText()))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "updateNotificationBlockedCount failed: ${e.message}")
         }
     }
 
@@ -519,12 +520,17 @@ class AdBlockVpnService : VpnService() {
                         val days = AdShieldPreferences.getLogRetentionDays(app)
                         dao.deleteLogsOlderThan(now - days * 24L * 3600_000L)
                         dao.trimLogsTo(MAX_LOG_ROWS)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.w(TAG, "log prune failed: ${e.message}")
                     }
                 }
             }
-        } catch (_: Exception) {
-            // channel closed / cancelled
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: kotlinx.coroutines.channels.ClosedReceiveChannelException) {
+            // Normal shutdown.
+        } catch (e: Exception) {
+            Log.w(TAG, "log writer stopped: ${e.message}")
         }
     }
 }

@@ -677,10 +677,71 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
 
                     Text("SECURITY AUDIT & COMPLIANCE SUMMARY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color(0xFF00E676))
                     Text("• App Release: v3.4.0 Material 3 Industrial Edition", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)
-                    Text("• Target Platform: Android 10+ Compatible (API 29–34+)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
-                    Text("• Google Play Protect: 100% Compliant (Zero PHA flags, zero remote execution)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                    Text("• Target Platform: Android 10+ Compatible (API 29–36)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+                    Text("• Distribution: Personal sideloaded APK (not distributed on Google Play)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• Network Interception: Dual-Stack IPv4 (10.111.222.1) + IPv6 Loopback", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
                     Text("• Privacy Guarantee: 100% Local On-Device Filtering (Zero External Telemetry)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
+
+                    var hasCrash by remember { mutableStateOf(CrashLogStore.hasCrashLog(context)) }
+                    var showCrashDialog by remember { mutableStateOf(false) }
+                    if (hasCrash) {
+                        Spacer(Modifier.height(4.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF19253B)))
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "LOCAL CRASH LOG",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp,
+                            color = Color(0xFFFFB74D)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { showCrashDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFB74D)),
+                                border = BorderStroke(1.dp, Color(0xFF5C3E18))
+                            ) {
+                                Text("View Last Crash", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    CrashLogStore.clear(context)
+                                    hasCrash = false
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                                border = BorderStroke(1.dp, Color(0xFF1E3250))
+                            ) {
+                                Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (showCrashDialog) {
+                            val trace = remember { CrashLogStore.read(context) ?: "No crash trace available." }
+                            AlertDialog(
+                                onDismissRequest = { showCrashDialog = false },
+                                title = { Text("Last Local Crash Log", fontWeight = FontWeight.Bold) },
+                                text = {
+                                    Text(
+                                        trace.take(4000),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp
+                                    )
+                                },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("AdShield Crash Log", trace))
+                                        showCrashDialog = false
+                                    }) { Text("Copy") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showCrashDialog = false }) { Text("Close") }
+                                }
+                            )
+                        }
+                    }
 
                     Spacer(Modifier.height(4.dp))
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF19253B)))

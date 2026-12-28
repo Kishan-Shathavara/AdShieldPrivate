@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AdShieldPrivate"
-include(":app")
+include(":app", ":core:domain")

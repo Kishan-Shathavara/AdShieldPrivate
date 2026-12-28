@@ -1,0 +1,236 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AdShieldPreferences.kt:AdShieldPreferences$v.contains(':') &amp;&amp; v.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }</ID>
+    <ID>ComplexCondition:AutoStartHelper.kt:AutoStartHelper$brand.contains("oppo") || brand.contains("realme") || brand.contains("oneplus") || manufacturer.contains("oppo")</ID>
+    <ID>ComplexCondition:AutoStartHelper.kt:AutoStartHelper$brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") || manufacturer.contains("xiaomi")</ID>
+    <ID>ComplexCondition:Dialogs.kt:isLaunchable || !isSystem || isUpdated || bypassedSet.contains(pkg.packageName)</ID>
+    <ID>ComplexCondition:NetworkResetMonitor.kt:NetworkResetMonitor$snap.hasCellularInternet || snap.hasNonCellularInternet || snap.isManualAirplaneModeOn || snap.isSimDefinitivelyAbsent || !snap.featureEnabled</ID>
+    <ID>ComplexCondition:YouTubeAdSkipService.kt:YouTubeAdSkipService$cur !== root &amp;&amp; (cls.contains("switch") || cls.contains("togglebutton") || cls.contains("checkbox"))</ID>
+    <ID>ComplexCondition:YouTubeAdSkipService.kt:YouTubeAdSkipService$rect.width() &gt; 0 &amp;&amp; rect.height() &gt; 0 &amp;&amp; cx &gt; 0f &amp;&amp; cy &gt; 0f &amp;&amp; cx &lt; dm.widthPixels &amp;&amp; cy &lt; dm.heightPixels</ID>
+    <ID>CyclomaticComplexMethod:AirplaneModeToggler.kt:AirplaneModeToggler$fun setResetRadioState</ID>
+    <ID>CyclomaticComplexMethod:AutoResetNetworkCard.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AutoResetNetworkCard</ID>
+    <ID>CyclomaticComplexMethod:AutoStartHelper.kt:AutoStartHelper$fun openAutoStartPermission: Boolean</ID>
+    <ID>CyclomaticComplexMethod:BlocklistManager.kt:BlocklistManager$private fun downloadSource: Int</ID>
+    <ID>CyclomaticComplexMethod:DashboardTab.kt:@Composable fun DashboardTab</ID>
+    <ID>CyclomaticComplexMethod:Dialogs.kt:@Composable fun AppBypassDialog</ID>
+    <ID>CyclomaticComplexMethod:Http.kt:Http.SmartDns$private fun resolveViaDohJson: List&lt;InetAddress&gt;</ID>
+    <ID>CyclomaticComplexMethod:LogsTab.kt:@Composable fun LogsTab</ID>
+    <ID>CyclomaticComplexMethod:MainActivity.kt:@Composable fun AdShieldApp</ID>
+    <ID>CyclomaticComplexMethod:NetworkResetMonitor.kt:NetworkResetMonitor$private fun buildSnapshot: NetworkResetPolicy.Snapshot</ID>
+    <ID>CyclomaticComplexMethod:NetworkResetMonitor.kt:NetworkResetMonitor$private fun evaluateNetworkState</ID>
+    <ID>CyclomaticComplexMethod:NetworkResetMonitor.kt:NetworkResetMonitor$private fun restoreAirplaneModeOff</ID>
+    <ID>CyclomaticComplexMethod:PhishingHeuristic.kt:PhishingHeuristic$fun analyze: HeuristicVerdict</ID>
+    <ID>CyclomaticComplexMethod:PrivacyToolsCard.kt:@Composable fun OemAdsCard</ID>
+    <ID>CyclomaticComplexMethod:PrivacyToolsCard.kt:@Composable fun PrivacyToolsCard</ID>
+    <ID>CyclomaticComplexMethod:Selectors.kt:Selectors$fun parse: Config?</ID>
+    <ID>CyclomaticComplexMethod:SettingsBackup.kt:SettingsBackup$suspend fun import: String</ID>
+    <ID>CyclomaticComplexMethod:SettingsTab.kt:@Composable fun SettingsTab</ID>
+    <ID>CyclomaticComplexMethod:ShizukuSupportCard.kt:@Composable fun ShizukuSupportCard</ID>
+    <ID>CyclomaticComplexMethod:UpdateChecker.kt:UpdateChecker$suspend fun checkLatestRelease: CheckResult</ID>
+    <ID>CyclomaticComplexMethod:UpdateChecker.kt:UpdateChecker$suspend fun downloadApk: DownloadResult</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$@Suppress("DEPRECATION") private fun tryClickAirplaneSwitchInSettings: SettingsHit</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun attemptToggleAirplaneInSettings</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun clickNode: Boolean</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun dumpSelectors</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun findCheckableDescendant: AccessibilityNodeInfo?</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun processMyAdCenter: Boolean</ID>
+    <ID>CyclomaticComplexMethod:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun processSnapshot</ID>
+    <ID>LargeClass:YouTubeAdSkipService.kt:YouTubeAdSkipService : AccessibilityService</ID>
+    <ID>LongMethod:AutoResetNetworkCard.kt:@OptIn(ExperimentalLayoutApi::class) @Composable fun AutoResetNetworkCard</ID>
+    <ID>LongMethod:DashboardTab.kt:@Composable fun DashboardTab</ID>
+    <ID>LongMethod:Dialogs.kt:@Composable fun AppBypassDialog</ID>
+    <ID>LongMethod:Dialogs.kt:@Composable fun BackgroundFirewallDialog</ID>
+    <ID>LongMethod:LogsTab.kt:@Composable fun LogsTab</ID>
+    <ID>LongMethod:MainActivity.kt:@Composable fun AdShieldApp</ID>
+    <ID>LongMethod:PrivacyToolsCard.kt:@Composable fun PrivacyToolsCard</ID>
+    <ID>LongMethod:QuarantineActivity.kt:@Composable fun QuarantineScreen</ID>
+    <ID>LongMethod:RulesTab.kt:@Composable fun RulesTab</ID>
+    <ID>LongMethod:SettingsTab.kt:@Composable fun SettingsTab</ID>
+    <ID>LongMethod:ShizukuSupportCard.kt:@Composable fun ShizukuSupportCard</ID>
+    <ID>LongMethod:WebShieldActivity.kt:@Composable fun WebShieldScreen</ID>
+    <ID>LoopWithTooManyJumpStatements:AdBlockVpnService.kt:AdBlockVpnService$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BlocklistManager.kt:BlocklistManager$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BlocklistManager.kt:BlocklistManager$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Http.kt:Http.SmartDns$for</ID>
+    <ID>LoopWithTooManyJumpStatements:NetworkResetMonitor.kt:NetworkResetMonitor$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SettingsBackup.kt:SettingsBackup$for</ID>
+    <ID>LoopWithTooManyJumpStatements:UpdateChecker.kt:UpdateChecker$for</ID>
+    <ID>LoopWithTooManyJumpStatements:YouTubeAdSkipService.kt:YouTubeAdSkipService$for</ID>
+    <ID>MatchingDeclarationName:Theme.kt:AdShieldColors</ID>
+    <ID>MaxLineLength:AdBlockVpnService.kt:AdBlockVpnService$NotificationChannel(CHANNEL_ID_QUIET, getString(R.string.vpn_channel_name) + " (minimized)", NotificationManager.IMPORTANCE_MIN)</ID>
+    <ID>MaxLineLength:AdShieldPreferences.kt:AdShieldPreferences$/** Auto-dismiss center-screen modal and interstitial ads across apps once countdown/close button appears. Opt-in (expands accessibility scope). */</ID>
+    <ID>MaxLineLength:AdShieldPreferences.kt:AdShieldPreferences$prefs(context).edit().putInt(KEY_AUTO_RESET_OFF_DELAY_SEC, sanitizeAutoResetDuration(seconds, DEFAULT_AUTO_RESET_OFF_DELAY_SEC)).apply()</ID>
+    <ID>MaxLineLength:AdShieldPreferences.kt:AdShieldPreferences$sanitizeAutoResetDuration(prefs(context).getInt(KEY_AUTO_RESET_OFF_DELAY_SEC, DEFAULT_AUTO_RESET_OFF_DELAY_SEC), DEFAULT_AUTO_RESET_OFF_DELAY_SEC)</ID>
+    <ID>MaxLineLength:AppDatabase.kt:AdShieldDao$@Query("SELECT appName, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 AND reason != 'ACCESSIBILITY-SKIP' AND appName != 'Android System' GROUP BY appName ORDER BY count DESC LIMIT 5")</ID>
+    <ID>MaxLineLength:AppDatabase.kt:AdShieldDao$@Query("SELECT domain, COUNT(*) as count FROM dns_logs WHERE isBlocked = 1 AND reason != 'ACCESSIBILITY-SKIP' GROUP BY domain ORDER BY count DESC LIMIT 5")</ID>
+    <ID>MaxLineLength:AutoResetNetworkCard.kt:"When mobile network drops (no network), automatically toggles Airplane Mode ON and OFF to reconnect. Ignored while on Wi-Fi."</ID>
+    <ID>MaxLineLength:AutoResetNetworkCard.kt:color = if (activeMethod == AirplaneModeToggler.Method.UNAVAILABLE) Color(0xFFFFB74D) else AdShieldColors.TextMuted</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")))</ID>
+    <ID>MaxLineLength:AutoStartHelper.kt:AutoStartHelper$intents.add(Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")))</ID>
+    <ID>MaxLineLength:BlocklistManager.kt:BlocklistManager$BlocklistSource("https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&amp;showintro=0&amp;mimetype=plaintext", "Peter Lowe's Yoyo Adservers")</ID>
+    <ID>MaxLineLength:DashboardTab.kt:"Auto-clicks 'Skip' and auto-dismisses 'My Ad Center' on YouTube in &lt;400ms. Mutes device volume during audio/video ads in Spotify and Twitch, restoring original volume the instant music resumes."</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Icon(Icons.Default.BarChart, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Icon(Icons.Default.SmartDisplay, contentDescription = null, tint = Color(0xFFFF3B30), modifier = Modifier.size(20.dp))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:IndustrialDefenseRow(title = "Android Quick Settings Shade Tile", subtitle = "Instant 1-tap firewall toggle from notification bar", active = true)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:IndustrialDefenseRow(title = "DNS-over-HTTPS (DoH)", subtitle = "TLS 1.3 encrypted upstream forwarding to ISP-proof resolvers", active = AdShieldPreferences.isDohEnabled(context))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:IndustrialDefenseRow(title = "Dual-Stack DNS Interception", subtitle = "IPv4 (10.111.222.1) + IPv6 loopback guarantees zero leak", active = true)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:IndustrialDefenseRow(title = "In-Memory DNS TTL Micro-Cache", subtitle = "Sub-millisecond resolution (&lt;1ms) without network calls", active = true)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("// ACTIVE DEFENSE SUBSYSTEMS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("ATTEMPTS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 1.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("Grant battery optimization exemption so OEM task managers (MIUI, One UI, ColorOS) do not terminate AdShield during deep sleep.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("MOST INTRUSIVE INSTALLED APPS", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), fontSize = 12.sp, letterSpacing = 0.8.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("TOP BLOCKED NETWORK TARGETS", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), fontSize = 12.sp, letterSpacing = 0.8.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text("UNRESTRICTED BACKGROUND EXECUTION", fontWeight = FontWeight.Bold, color = Color(0xFFF59E0B), fontSize = 12.sp, letterSpacing = 0.8.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text(if (isYtSkipEnabled) "Configure Accessibility Service" else "Enable Streaming Auto-Skipper", fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text(title, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B), fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:Text(value, style = MaterialTheme.typography.headlineSmall, color = color, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)</ID>
+    <ID>MaxLineLength:DashboardTab.kt:colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF131F34), contentColor = Color(0xFF00E5FF))</ID>
+    <ID>MaxLineLength:DashboardTab.kt:if</ID>
+    <ID>MaxLineLength:Dialogs.kt:Icon(Icons.Default.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))</ID>
+    <ID>MaxLineLength:Dialogs.kt:Row</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text("CONFIGURE BYPASSED APPS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text("Exempt from VPN ad-blocking &amp; auto-pause Accessibility", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text("SUBSCRIBE TO THREAT FEED", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text("Supports standard hosts format from GitHub, AdAway, OISD, Hagezi, or any plain-text domain URL.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text(app.name, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:Dialogs.kt:Text(app.packageName, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
+    <ID>MaxLineLength:Dialogs.kt:colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF030712), checkedTrackColor = Color(0xFF00E5FF))</ID>
+    <ID>MaxLineLength:Dialogs.kt:leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp)) }</ID>
+    <ID>MaxLineLength:Dialogs.kt:statusText = "${app.name}: background ${if (shouldRestrict) "restricted" else "allowed"}"</ID>
+    <ID>MaxLineLength:LogsTab.kt:Text("NO NETWORK ACTIVITY RECORDED", color = Color(0xFF64748B), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)</ID>
+    <ID>MaxLineLength:LogsTab.kt:leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp)) }</ID>
+    <ID>MaxLineLength:LogsTab.kt:val matchesSearch = searchQuery.isBlank() || it.domain.contains(searchQuery, ignoreCase = true) || it.appName.contains(searchQuery, ignoreCase = true)</ID>
+    <ID>MaxLineLength:NetworkResetMonitor.kt:NetworkResetMonitor$if</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"(lock screen, folders, notification-shade promos) - turn off \"personalized ads / recommendations\" in your phone's own settings for those."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Automatically detects and dismisses full-screen interstitial and center-screen ad dialogs across apps and games once their skip or close timer expires. Warning: expands accessibility scope beyond media apps (system and bypassed apps remain excluded)."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Blocks intrusive mobile pop-under networks, clickjacking redirects, and ad tabs across web browsers at the DNS and script filter level."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Intercepts link clicks system-wide from any app (SMS, WhatsApp, emails) to detect and quarantine phishing, typosquatting, and malware links before opening."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Logs visible view ids to logcat (adb logcat -s AdShieldDump) so you can fix selectors.json after a YouTube/Facebook/Instagram update. YouTube output includes on-screen text; Facebook/Instagram output is limited to ids and \"Sponsored\" labels. Leave off normally."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Never fall back to plaintext DNS if the encrypted lookup fails (blocks downgrade attacks; DNS may fail on networks that block DoH)."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:"Scrolls past a post/Reel marked \"Sponsored\". Extends the accessibility service to the Facebook, Facebook Lite and Instagram apps (it can see what is on their screens, including messages, but stores and sends nothing). Scrolling only - it never taps. Meta's terms restrict automation, so use at your own risk. Stories ads are not handled."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:Text("An https:// link to a selectors.json lets you fix YouTube/Spotify UI changes without rebuilding the APK. It can only change what is matched inside YouTube, YouTube Music, Spotify, Twitch and SoundCloud.", style = MaterialTheme.typography.bodySmall, color = Muted)</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:Text("Cloud backup is disabled for privacy. Export your rules, feeds and settings to a file instead.", style = MaterialTheme.typography.bodySmall, color = Muted)</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:Text(if (paused) "Resume blocking now" else "Pause blocking for ${AdBlockVpnService.DEFAULT_PAUSE_MINUTES} min", fontSize = 12.sp, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:else</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:else -&gt; "No dedicated list for this brand (stock Android/Pixel phones have no maker ad system). Other brands' lists are below if you want them."</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:if</ID>
+    <ID>MaxLineLength:PrivacyToolsCard.kt:noList -&gt; "No dedicated list exists for this brand; the built-in list and the generic feeds already cover what is known."</ID>
+    <ID>MaxLineLength:RulesTab.kt:Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Feed", tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Row</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text("$ruleCount total ad, tracker, and telemetry domains active in RAM", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text("// ENFORCED CUSTOM &amp; AI RULES (${customRules.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text("// MANUAL SIGNATURE INJECTION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text("// SUBSCRIBED HOST FEEDS (${blocklistSources.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text("GLOBAL THREAT SIGNATURE DATABASE", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:RulesTab.kt:Text(rule.domain, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:SecurityNotifier.kt:SecurityNotifier$.</ID>
+    <ID>MaxLineLength:Selectors.kt:Selectors$cancelTexts = list("cancelTexts", base.cancelTexts).filter { it.contains("cancel", ignoreCase = true) }.ifEmpty { base.cancelTexts }</ID>
+    <ID>MaxLineLength:Selectors.kt:Selectors$companionCloseTexts = list("companionCloseTexts", base.companionCloseTexts).filter { isSafeDismissText(it) }.ifEmpty { base.companionCloseTexts }</ID>
+    <ID>MaxLineLength:Selectors.kt:Selectors$continueTexts = list("continueTexts", base.continueTexts).filter { it.contains("continue", ignoreCase = true) }.ifEmpty { base.continueTexts }</ID>
+    <ID>MaxLineLength:Selectors.kt:Selectors$interstitialCloseTexts = list("interstitialCloseTexts", base.interstitialCloseTexts).filter { isSafeDismissText(it) }.ifEmpty { base.interstitialCloseTexts }</ID>
+    <ID>MaxLineLength:Selectors.kt:Selectors$it.contains("close", ignoreCase = true) || it.contains("dismiss", ignoreCase = true) || it.contains("done", ignoreCase = true)</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$AdShieldPreferences.setBypassedApps(context, (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet())</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$dao.insertSource(BlocklistSource(url = url, name = o.optString("name", url).ifBlank { url }, isEnabled = o.optBoolean("enabled", true)))</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$if (p.has("autoDisableAccessibility")) AdShieldPreferences.setAutoDisableAccessibilityEnabled(context, p.optBoolean("autoDisableAccessibility"))</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$if (p.has("autoResetMode")) AdShieldPreferences.setAutoResetMode(context, p.optString("autoResetMode", AdShieldPreferences.AUTO_RESET_MODE_AIRPLANE))</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$if (p.has("autoResetOffDelaySec")) AdShieldPreferences.setAutoResetOffDelaySec(context, p.optInt("autoResetOffDelaySec", AdShieldPreferences.DEFAULT_AUTO_RESET_OFF_DELAY_SEC))</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$if (p.has("autoResetWaitSec")) AdShieldPreferences.setAutoResetWaitSec(context, p.optInt("autoResetWaitSec", AdShieldPreferences.DEFAULT_AUTO_RESET_WAIT_SEC))</ID>
+    <ID>MaxLineLength:SettingsBackup.kt:SettingsBackup$if (p.has("mlSensitivity")) AdShieldPreferences.setMlSensitivity(context, p.optString("mlSensitivity", AdShieldPreferences.ML_SENSITIVITY_BALANCED))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:"Automatically terminates the YouTube Auto-Skipper Accessibility service when opening any bypassed app (e.g. iMobile, PhonePe, Google Pay, YONO SBI) so bank fraud scans pass without errors. A high-priority notification is posted with 1-tap re-enable shortcut."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:"Show the 'AdShield AI Firewall Active' notification with live blocked stats and Pause / Stop buttons. When off, the notification is minimized (silent, no status-bar icon) because Android requires one for a VPN service."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:"Xiaomi / MIUI / Vivo / OPPO: Enable 'Autostart' &amp; set Battery Saver to 'No restrictions' so the OS allows background daemon start."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Icon(Icons.Default.Notifications, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(16.dp))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("$cacheCount active DNS query answers cached in RAM (&lt;1ms resolution).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// ABOUT &amp; SYSTEM AUDIT", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// DAEMON &amp; OS BACKGROUND INTEGRATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// INTELLIGENT TRACKING &amp; STREAMING INTERCEPTORS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// PER-APP FIREWALL &amp; BANKING INTEGRATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// PRIVACY, PAUSE &amp; BACKUP", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("// UPSTREAM RESOLVER &amp; ENCRYPTION", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("A personal, no-telemetry Android ad blocker", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("ADSHIELD", fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 1.sp, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Automatically clicks 'Block' -&gt; 'Continue' -&gt; 'Close' when My Ad Center is open to dismiss unskippable video ads completely hands-free.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Checks every 12 hours in the background.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("DNS queries allowed through the filter are routed through this provider.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Encrypts upstream DNS lookups via HTTPS POST so local Wi-Fi and ISP snooping is blocked.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Exempt specific banking, DRM streaming, or government apps from ad-blocking if they have anti-VPN checks ($bypassedAppsCount apps currently bypassed).", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Flush RAM", color = Color(0xFFFF3B30), fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Grant ${AutoStartHelper.getOemName()} Autostart Permission", fontSize = 12.sp, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Mutes audio in Spotify, Twitch, SoundCloud &amp; YouTube during ad segments, auto-restoring volume on music resumption.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("PRIVATE", fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.8.sp, color = Color(0xFF00E5FF))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Runs an offline heuristic + logistic ML risk model on unknown domains &amp; URLs (entropy, DGA patterns, tracker/phishing signals) with zero external telemetry.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("SECURITY AUDIT &amp; COMPLIANCE SUMMARY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color(0xFF00E676))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("Upstream DNS Resolver", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("• App Release: v3.4.0 Material 3 Industrial Edition", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1), fontWeight = FontWeight.SemiBold)</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("• Distribution: Personal sideloaded APK (not distributed on Google Play)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("• Network Interception: Dual-Stack IPv4 (10.111.222.1) + IPv6 Loopback", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("• Privacy Guarantee: 100% Local On-Device Filtering (Zero External Telemetry)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text("• Target Platform: Android 10+ Compatible (API 29–36)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text(dns, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)</ID>
+    <ID>MaxLineLength:SettingsTab.kt:Text(if (isCheckingUpdate) "Checking..." else "Check for Updates", fontSize = 12.sp, fontWeight = FontWeight.Bold)</ID>
+    <ID>MaxLineLength:SettingsTab.kt:UpdateChecker.InstallResult.Launched -&gt; installStatus = "Downloaded &amp; launched installer."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color(0xFF01240F))</ID>
+    <ID>MaxLineLength:SettingsTab.kt:installStatus = "Allow 'Install unknown apps' for AdShield, then tap Install APK again."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:installStatus = "Downloaded! Allow 'Install unknown apps', then tap Install APK."</ID>
+    <ID>MaxLineLength:SettingsTab.kt:when</ID>
+    <ID>MaxLineLength:ShieldWebViewClient.kt:ShieldWebViewClient$// BlocklistManager uses DomainDecision: userAllowed &gt; userBlocked &gt; SAFE_SYSTEM_ALLOWLIST &gt; auto &gt; seeds &gt; feeds &gt; heuristic (if enabled).</ID>
+    <ID>MaxLineLength:ShizukuSupportCard.kt:"One switch for all privileged features (silent Auto reset network, OEM ad app disabler, Private DNS fix, battery exemption, WRITE_SECURE_SETTINGS, and background firewall). Without Shizuku, everything works normally."</ID>
+    <ID>MaxLineLength:ShizukuSupportCard.kt:shizukuState == ShizukuManager.State.NEEDS_PERMISSION -&gt; "Shizuku is running — grant permission to activate." to AdShieldColors.Cyan</ID>
+    <ID>MaxLineLength:ShizukuSupportCard.kt:shizukuState == ShizukuManager.State.READY -&gt; "Shizuku connected &amp; active — privileged features enabled." to AdShieldColors.Emerald</ID>
+    <ID>MaxLineLength:UpdateChecker.kt:UpdateChecker$403 -&gt; return@withContext CheckResult.Error("GitHub access denied or rate-limited (HTTP 403). Check token permission: Contents (Read-only).")</ID>
+    <ID>MaxLineLength:WebShieldActivity.kt:Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:WebShieldActivity.kt:Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:WebShieldActivity.kt:Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Go", tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:WebShieldActivity.kt:Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))</ID>
+    <ID>MaxLineLength:YouTubeAdSkipService.kt:YouTubeAdSkipService$if (Selectors.isSupported(r.packageName?.toString(), metaEnabled, interstitialEnabled)) out.add(r) else recycleQuietly(r)</ID>
+    <ID>NestedBlockDepth:BlocklistManager.kt:BlocklistManager$private fun downloadSource: Int</ID>
+    <ID>NestedBlockDepth:Http.kt:Http.SmartDns$private fun resolveViaDohJson: List&lt;InetAddress&gt;</ID>
+    <ID>NestedBlockDepth:YouTubeAdSkipService.kt:YouTubeAdSkipService$@Suppress("DEPRECATION") private fun tryClickAirplaneSwitchInSettings: SettingsHit</ID>
+    <ID>ReturnCount:AdBlockVpnService.kt:AdBlockVpnService$override fun onStartCommand: Int</ID>
+    <ID>ReturnCount:DnsPacketParser.kt:DnsPacketParser$fun cacheableTtlSeconds: Int?</ID>
+    <ID>ReturnCount:DnsPacketParser.kt:DnsPacketParser$private fun extractDomainAndType: Pair&lt;String, Int&gt;?</ID>
+    <ID>ReturnCount:DnsPacketParser.kt:DnsPacketParser$private fun parseV4: ParsedDnsPacket?</ID>
+    <ID>ReturnCount:PhishingHeuristic.kt:PhishingHeuristic$fun analyze: HeuristicVerdict</ID>
+    <ID>ReturnCount:YouTubeAdSkipService.kt:YouTubeAdSkipService$@Suppress("DEPRECATION") private fun tryClickAirplaneSwitchInSettings: SettingsHit</ID>
+    <ID>ReturnCount:YouTubeAdSkipService.kt:YouTubeAdSkipService$override fun onAccessibilityEvent</ID>
+    <ID>ReturnCount:YouTubeAdSkipService.kt:YouTubeAdSkipService$private fun processSnapshot</ID>
+    <ID>StringShouldBeRawString:AdShieldPreferences.kt:AdShieldPreferences$"^(25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}$"</ID>
+    <ID>StringShouldBeRawString:PhishingHeuristic.kt:PhishingHeuristic$"^\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$"</ID>
+    <ID>StringShouldBeRawString:ShizukuSupportCard.kt:"How to set up (Android 11+, no root or PC):\n" + "1. Install the official Shizuku app.\n" + "2. Enable Developer Options → Wireless debugging.\n" + "3. Start Shizuku using Wireless debugging pairing.\n" + "4. Return here and tap Grant Shizuku Permission.\n" + "(After a reboot, restart Shizuku; until then AdShield falls back to normal mode automatically.)"</ID>
+    <ID>SwallowedException:AccessibilityToggler.kt:AccessibilityToggler$e: Exception</ID>
+    <ID>SwallowedException:AdBlockVpnService.kt:AdBlockVpnService$e: Exception</ID>
+    <ID>SwallowedException:DohClient.kt:DohClient$e: Exception</ID>
+    <ID>SwallowedException:Selectors.kt:Selectors$e: Exception</ID>
+    <ID>SwallowedException:SettingsBackup.kt:SettingsBackup$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AccessibilityToggler.kt:AccessibilityToggler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AdBlockVpnService.kt:AdBlockVpnService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AirplaneModeToggler.kt:AirplaneModeToggler$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BlocklistManager.kt:BlocklistManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BlocklistSyncWorker.kt:BlocklistSyncWorker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BootReceiver.kt:BootReceiver$e2: Exception</ID>
+    <ID>TooGenericExceptionCaught:BootReceiver.kt:BootReceiver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DohClient.kt:DohClient$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:LinkGuardianActivity.kt:LinkGuardianActivity$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MainActivity.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:MainViewModel.kt:MainViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:NetworkResetMonitor.kt:NetworkResetMonitor$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PrivacyToolsCard.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Selectors.kt:Selectors$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SettingsBackup.kt:SettingsBackup$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ShizukuManager.kt:ShizukuManager$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:ShizukuManager.kt:ShizukuManager.&lt;no name provided&gt;$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:TabManager.kt:TabManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:UpdateChecker.kt:UpdateChecker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:YouTubeAdSkipService.kt:YouTubeAdSkipService$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

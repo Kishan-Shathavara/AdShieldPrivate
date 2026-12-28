@@ -183,7 +183,9 @@ class YouTubeAdSkipService : AccessibilityService() {
     }
 
     private fun cleanup() {
-        try { AdShieldPreferences.unregisterListener(applicationContext, prefListener) } catch (_: Exception) {}
+        try { AdShieldPreferences.unregisterListener(applicationContext, prefListener) } catch (e: Exception) {
+            Log.w(TAG, "unregisterListener failed: ${e.message}")
+        }
         mainHandler.removeCallbacksAndMessages(airplaneToggleToken)
         airplaneToggleInFlight = false
         resetAdCenterState()
@@ -875,7 +877,9 @@ class YouTubeAdSkipService : AccessibilityService() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        try { manager.notify(NOTIFICATION_ID_REENABLE, notification) } catch (_: Exception) {}
+        try { manager.notify(NOTIFICATION_ID_REENABLE, notification) } catch (e: Exception) {
+            Log.w(TAG, "reenable notification failed: ${e.message}")
+        }
     }
 
     // ------------------------------------------------------------------ airplane mode Settings toggle
@@ -1004,7 +1008,9 @@ class YouTubeAdSkipService : AccessibilityService() {
         airplaneToggleInFlight = false
         try {
             performGlobalAction(GLOBAL_ACTION_BACK)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "GLOBAL_ACTION_BACK failed: ${e.message}")
+        }
         onResult(ok, message)
     }
 
@@ -1047,9 +1053,13 @@ class YouTubeAdSkipService : AccessibilityService() {
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "windows inspection failed: ${e.message}")
+        }
         if (winRoots.isEmpty()) {
-            try { rootInActiveWindow?.let { winRoots.add(it) } } catch (_: Exception) {}
+            try { rootInActiveWindow?.let { winRoots.add(it) } } catch (e: Exception) {
+                Log.w(TAG, "rootInActiveWindow failed: ${e.message}")
+            }
         }
 
         val owned = ArrayList<AccessibilityNodeInfo>()

@@ -8,10 +8,12 @@ A personal, no-telemetry Android ad blocker:
 
 - **DNS sinkhole VPN** - a local VPN that only captures DNS (IPv4 + IPv6). Blocked names get NXDOMAIN; everything else goes out over DNS-over-HTTPS (HTTP/2) with an optional strict mode.
 - **On-device ML risk scorer** - a pure-Kotlin, 100% offline logistic regression model (`OnDeviceRiskModel.kt`) layered behind blocklists and heuristics for unknown domains & URLs, with tunable sensitivity (`Relaxed` / `Balanced` / `Strict`) and human-readable risk reasons in Traffic logs and the Quarantine screen.
-- **Auto reset network** - optional toggle that cycles Airplane Mode ON and OFF when mobile network drops (ignored on Wi-Fi), with selectable wait/off delays (`5 / 10 / 15 / 20 / 30 / 45 s`), retry cap, daily counter, quiet notification, and a **Test reset** button.
+- **Auto reset network** - optional toggle that cycles Airplane Mode (or Mobile Data / Wi-Fi when Shizuku/Root is active) when mobile network or validated internet drops (ignored on Wi-Fi), with selectable wait/off delays (`5 / 10 / 15 / 20 / 30 / 45 s`), retry cap, daily counter, quiet notification, and a **Test reset** button.
+- **Optional Shizuku Support** - single master toggle under **ENGINE** that activates silent privileged mode when Shizuku is installed and running (works normally without Shizuku).
+- **Private-repo in-app updater** - uses build-time `UPDATE_TOKEN` (`BuildConfig.GITHUB_UPDATE_TOKEN`), DoH DNS fallback, 12-hour update notifications, direct APK download with SHA-256 verification, and `FileProvider` install launch.
 - **Ad skipper** (accessibility service) for YouTube, YouTube Music, Spotify, Twitch and SoundCloud: skips skippable ads, swipes past Shorts ads, closes companion banners, runs YouTube's *My Ad Center* block flow, auto-mutes unskippable ads.
 - Pop-up / redirect protection via DNS feeds and Web Shield sandbox; system-wide Link Guardian phishing shield; optional (experimental) Facebook/Instagram sponsored-post skipper.
-- Compose UI (split into per-tab files), Room, WorkManager (12-hour list sync), Quick Settings tiles, boot auto-start, and an opt-in **Check for Updates** button.
+- Compose UI (split into per-tab files with `MainViewModel`), Room, WorkManager (12-hour list sync), local-only crash log viewer, Quick Settings tiles, boot auto-start, and debug LeakCanary.
 
 > Honest limits: DNS blocking can't remove in-stream video ads served from the same hosts as the video (that's what the skipper is for), apps with their own hardcoded DNS/DoH bypass it, and Android's *Private DNS -> custom hostname* mode bypasses it (the app warns you). Permissions held: VPN, accessibility (content access, scoped to the 5 media apps), `QUERY_ALL_PACKAGES` (bypass picker), notifications, boot.
 
@@ -35,7 +37,22 @@ Found under **ENGINE → Network & Encryption**:
 - **Wait before Airplane Mode ON:** `5, 10, 15, 20, 30, 45 s` (default `10 s`). Cancels immediately if signal returns.
 - **Turn Airplane Mode OFF after:** `5, 10, 15, 20, 30, 45 s` (default `5 s`). Retries turning OFF if needed.
 - **Safety guards:** ignored while connected to Wi-Fi/Ethernet, if Airplane Mode was turned on manually, or if a single-SIM device reports no SIM; pauses after 4 consecutive failed resets until signal returns (with a 30 s+ cooldown between cycles). Tracks daily reset count and last reset time, with an optional quiet notification.
-- **How toggling works on Android 10+:** uses **Root (`su`)** if available (works even with screen off via `cmd connectivity airplane-mode` / broadcast fallback). On non-rooted devices it falls back to clicking the **Airplane/Aeroplane/Flight mode** Quick Settings tile via the AdShield Accessibility Service (requires screen unlocked and the tile present in Quick Settings). Use **Test reset** to verify it on your phone.
+- **How toggling works on Android 10+:** tries **Root (`su`)** → **Shizuku (`UserService`, silent & works with screen off/locked on Android 11+)** → **Accessibility Settings** (opens **Connection & sharing / Airplane mode** directly when screen is unlocked). Use **Test reset** to verify it on your phone.
+
+## Optional Shizuku Support (Master Toggle)
+
+Under **ENGINE → Shizuku Support (Optional)**, one single toggle controls all optional privileged enhancements. When OFF or when the Shizuku app (`moe.shizuku.privileged.api`) is not installed/running, AdShield operates 100% normally:
+
+- **Auto-applied once when active:** `WRITE_SECURE_SETTINGS` self-grant, battery optimization exemption + `active` standby bucket, and switching conflicting fixed Private DNS (`hostname`) to Automatic (`opportunistic`).
+- **Unlocked controls:** silent Auto reset network modes (`Airplane` / `Mobile Data` / `Wi-Fi`), reversible OEM ad system package toggles (`Phone-maker ads`), and a per-app Background Firewall (`RUN_ANY_IN_BACKGROUND`).
+
+## Private-Repo In-App Updater (`UPDATE_TOKEN`)
+
+Store a fine-grained GitHub PAT (`Contents: Read-only`, scoped only to this repo) as repository secret **`UPDATE_TOKEN`** (never hardcoded in source). CI bakes it into `BuildConfig.GITHUB_UPDATE_TOKEN`; for local builds add `UPDATE_TOKEN=...` to gitignored `local.properties`.
+
+- Uses `SmartDns` (system DNS with DoH fallback via `cloudflare-dns.com` / `dns.google`).
+- Checks every 12 hours inside `BlocklistSyncWorker` when **Notify on new updates** is ON, and posts a notification once per new release tag.
+- Downloads APKs directly via GitHub's Asset API URL, verifies SHA-256 against the CI release notes, and launches the installer via `FileProvider`.
 
 ## On-device ML risk scorer
 
@@ -83,6 +100,6 @@ YouTube changes its UI often (the Shorts/banner ids shipped as defaults are best
 
 ## Privacy
 
-No analytics, no ads, no accounts, and no background telemetry. The **Check for Updates** button in **ENGINE → About** only contacts GitHub (`releases/latest`) when you manually tap it. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Use *Export* in Settings to move your rules/feeds/settings between phones.
+No analytics, no ads, no accounts, and no background telemetry. The updater only contacts your private GitHub repository (`releases/latest`) using your read-only `UPDATE_TOKEN` when you tap **Check for Updates** or every 12 hours if **Notify on new updates** is enabled. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Uncaught crashes are stored locally in `filesDir/last_crash.txt` (view/copy/clear in **ENGINE → About**). Use *Export* in Settings to move your rules/feeds/settings between phones.
 
 See `CHANGELOG.md` for full release notes and recent changes.

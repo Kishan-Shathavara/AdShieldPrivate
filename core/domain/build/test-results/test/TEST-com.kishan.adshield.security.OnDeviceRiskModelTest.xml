@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kishan.adshield.security.OnDeviceRiskModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-28T09:52:23.252Z" hostname="DESKTOP-D2C5P7D" time="0.019">
+  <properties/>
+  <testcase name="dgaAndTrackerDomainsScoreHigh" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.009"/>
+  <testcase name="entropyReflectsRandomness" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.0"/>
+  <testcase name="benignUrlsStayLowRisk" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.003"/>
+  <testcase name="sensitivityThresholdChangesClassification" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.001"/>
+  <testcase name="domainDecisionUsesOnDeviceModelOnlyWhenEnabled" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.0"/>
+  <testcase name="phishingUrlsScoreHighWithExplanations" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.002"/>
+  <testcase name="legitimateDomainsScoreLow" classname="com.kishan.adshield.security.OnDeviceRiskModelTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

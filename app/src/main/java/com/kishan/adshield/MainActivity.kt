@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.data.*
 import com.kishan.adshield.network.AirplaneModeToggler
@@ -121,23 +122,23 @@ data class InstalledAppItem(
 @Composable
 fun AdShieldApp(
     requestedTab: Int = -1,
-    onRequestedTabConsumed: () -> Unit = {}
+    onRequestedTabConsumed: () -> Unit = {},
+    vm: MainViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val dao = remember { AppDatabase.getInstance(context).dao() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsStateWithLifecycle()
     val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsStateWithLifecycle()
-    val logs by dao.getRecentLogs().collectAsStateWithLifecycle(initialValue = emptyList())
-    val blockedCount by dao.getBlockedCount().collectAsStateWithLifecycle(initialValue = 0)
-    val allowedCount by dao.getAllowedCount().collectAsStateWithLifecycle(initialValue = 0)
-    val autoDetectedCount by dao.getAutoDetectedCount().collectAsStateWithLifecycle(initialValue = 0)
-    val ytSkippedCount by dao.getYtSkippedCount().collectAsStateWithLifecycle(initialValue = 0)
-    val customRules by dao.getAllRules().collectAsStateWithLifecycle(initialValue = emptyList())
-    val blocklistSources by dao.getAllSources().collectAsStateWithLifecycle(initialValue = emptyList())
-    val topBlockedDomains by dao.getTopBlockedDomains().collectAsStateWithLifecycle(initialValue = emptyList())
-    val topTrackingApps by dao.getTopTrackingApps().collectAsStateWithLifecycle(initialValue = emptyList())
+    val logs by vm.logs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val blockedCount by vm.blockedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val allowedCount by vm.allowedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val autoDetectedCount by vm.autoDetectedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val ytSkippedCount by vm.ytSkippedCount.collectAsStateWithLifecycle(initialValue = 0)
+    val customRules by vm.customRules.collectAsStateWithLifecycle(initialValue = emptyList())
+    val blocklistSources by vm.blocklistSources.collectAsStateWithLifecycle(initialValue = emptyList())
+    val topBlockedDomains by vm.topBlockedDomains.collectAsStateWithLifecycle(initialValue = emptyList())
+    val topTrackingApps by vm.topTrackingApps.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(requestedTab) {
@@ -146,18 +147,15 @@ fun AdShieldApp(
             onRequestedTabConsumed()
         }
     }
-    var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
-    var bypassedAppsCount by remember { mutableIntStateOf(AdShieldPreferences.getBypassedApps(context).size) }
-    var bypassDirty by remember { mutableStateOf(false) }
-    var bypassBeforeDialog by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var isSyncing by remember { mutableStateOf(false) }
+    LaunchedEffect(vm) {
+        vm.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+    val ruleCount by vm.ruleCount.collectAsStateWithLifecycle()
+    val bypassedAppsCount by vm.bypassedAppsCount.collectAsStateWithLifecycle()
+    val bypassDirty by vm.bypassDirty.collectAsStateWithLifecycle()
+    val isSyncing by vm.isSyncing.collectAsStateWithLifecycle()
     var showBypassDialog by remember { mutableStateOf(false) }
     var showAddSourceDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        BlocklistManager.initialize(context)
-        ruleCount = BlocklistManager.getRuleCount()
-    }
 
     // Android 13+: without this the status / "skipper paused" notifications are silently suppressed.
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -203,6 +201,7 @@ fun AdShieldApp(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -298,7 +297,7 @@ fun AdShieldApp(
 
                     if (selectedTab == 1) {
                         IconButton(
-                            onClick = { scope.launch { dao.clearLogs() } },
+                            onClick = { vm.clearLogs() },
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(8.dp))
@@ -408,15 +407,18 @@ fun AdShieldApp(
                     topBlockedDomains = topBlockedDomains,
                     topTrackingApps = topTrackingApps,
                     onToggleVpn = toggleVpn,
-                    onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    onOpenAccessibility = {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        } catch (e: Exception) {
+                            vm.emitMessage("Could not open Accessibility settings: ${e.message}")
+                        }
+                    }
                 )
                 1 -> LogsTab(
                     logs = logs,
                     onQuickToggleRule = { domain, currentlyBlocked ->
-                        scope.launch {
-                            dao.insertRule(CustomRule(domain, !currentlyBlocked, "USER"))
-                            BlocklistManager.reloadCustomRules(context)
-                        }
+                        vm.quickToggleRule(domain, currentlyBlocked)
                     }
                 )
                 2 -> RulesTab(
@@ -424,59 +426,18 @@ fun AdShieldApp(
                     blocklistSources = blocklistSources,
                     isSyncing = isSyncing,
                     ruleCount = ruleCount,
-                    onAddRule = { domain, isBlocked ->
-                        val normalized = HostsParser.normalize(domain)
-                        if (normalized != null) {
-                            scope.launch {
-                                dao.insertRule(CustomRule(normalized, isBlocked, "USER"))
-                                BlocklistManager.reloadCustomRules(context)
-                                ruleCount = BlocklistManager.getRuleCount()
-                            }
-                        }
-                    },
-                    onDeleteRule = { rule ->
-                        scope.launch {
-                            dao.deleteRule(rule)
-                            BlocklistManager.reloadCustomRules(context)
-                        }
-                    },
-                    onClearAutoDetected = {
-                        scope.launch {
-                            dao.deleteAutoDetectedRules()
-                            BlocklistManager.reloadCustomRules(context)
-                            ruleCount = BlocklistManager.getRuleCount()
-                        }
-                    },
-                    onToggleSource = { source ->
-                        scope.launch {
-                            dao.insertSource(source.copy(isEnabled = !source.isEnabled))
-                            BlocklistManager.rebuildFeeds(context)
-                            ruleCount = BlocklistManager.getRuleCount()
-                        }
-                    },
-                    onDeleteSource = { source ->
-                        scope.launch {
-                            dao.deleteSource(source)
-                            BlocklistManager.deleteSourceData(context, source.url) // its domains leave memory immediately
-                            ruleCount = BlocklistManager.getRuleCount()
-                        }
-                    },
+                    onAddRule = { domain, isBlocked -> vm.addRule(domain, isBlocked) },
+                    onDeleteRule = { rule -> vm.deleteRule(rule) },
+                    onClearAutoDetected = { vm.clearAutoDetected() },
+                    onToggleSource = { source -> vm.toggleSource(source) },
+                    onDeleteSource = { source -> vm.deleteSource(source) },
                     onOpenAddSourceDialog = { showAddSourceDialog = true },
-                    onSyncHosts = {
-                        scope.launch {
-                            isSyncing = true
-                            try {
-                                BlocklistManager.syncAllRemoteHosts(context)
-                                ruleCount = BlocklistManager.getRuleCount()
-                            } catch (_: Exception) {}
-                            isSyncing = false
-                        }
-                    }
+                    onSyncHosts = { vm.syncHosts() }
                 )
                 3 -> SettingsTab(
                     bypassedAppsCount = bypassedAppsCount,
                     onOpenAppBypass = {
-                        bypassBeforeDialog = AdShieldPreferences.getBypassedApps(context)
+                        vm.onOpenBypassDialog()
                         showBypassDialog = true
                     }
                 )
@@ -507,7 +468,7 @@ fun AdShieldApp(
                         Spacer(Modifier.width(10.dp))
                         Button(
                             onClick = {
-                                bypassDirty = false
+                                vm.clearBypassDirty()
                                 val i = Intent(context, AdBlockVpnService::class.java).apply {
                                     action = AdBlockVpnService.ACTION_RESTART
                                 }
@@ -531,11 +492,7 @@ fun AdShieldApp(
     if (showBypassDialog) {
         AppBypassDialog(onDismiss = {
             showBypassDialog = false
-            val after = AdShieldPreferences.getBypassedApps(context)
-            bypassedAppsCount = after.size
-            if (after != bypassBeforeDialog && isVpnRunning) {
-                bypassDirty = true
-            }
+            vm.onCloseBypassDialog(isVpnRunning)
         })
     }
 
@@ -543,14 +500,7 @@ fun AdShieldApp(
         AddSourceDialog(
             onDismiss = { showAddSourceDialog = false },
             onAddSource = { name, url ->
-                val cleanUrl = url.trim()
-                if (AdShieldPreferences.isValidHttpsUrl(cleanUrl)) {
-                    scope.launch {
-                        dao.insertSource(BlocklistSource(url = cleanUrl, name = name.trim()))
-                        BlocklistSyncWorker.runImmediateSync(context) // download the new feed right away
-                        showAddSourceDialog = false
-                    }
-                }
+                vm.addSource(name, url) { showAddSourceDialog = false }
             }
         )
     }

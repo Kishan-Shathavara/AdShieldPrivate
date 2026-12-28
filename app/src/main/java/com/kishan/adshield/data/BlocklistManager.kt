@@ -180,7 +180,8 @@ object BlocklistManager {
                         // IGNORE: never overwrite an existing (e.g. whitelist) rule for this domain
                         AppDatabase.getInstance(app).dao()
                             .insertRuleIgnore(CustomRule(domain = clean, isBlocked = true, source = "AUTO-DETECTED"))
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to persist auto-detected rule $clean: ${e.message}")
                     }
                 }
             }
@@ -216,11 +217,21 @@ object BlocklistManager {
 
     // ------------------------------------------------------------------ sync
 
+    data class SyncReport(
+        val totalRules: Int,
+        val succeeded: Int,
+        val failed: Int
+    )
+
     /**
      * Downloads every enabled source over HTTPS into its own cleaned file (atomic temp+rename; a failed
      * download keeps the previous copy), then rebuilds the in-memory set. Returns the total rule count.
      */
-    suspend fun syncAllRemoteHosts(context: Context): Int = withContext(Dispatchers.IO) {
+    suspend fun syncAllRemoteHosts(context: Context): Int =
+        syncAllRemoteHostsDetailed(context).totalRules
+
+    /** Same as [syncAllRemoteHosts], returning per-source success/failure counts for UI feedback. */
+    suspend fun syncAllRemoteHostsDetailed(context: Context): SyncReport = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val dao = AppDatabase.getInstance(app).dao()
         var sources = dao.getAllSourcesSync()
@@ -229,23 +240,26 @@ object BlocklistManager {
             sources = dao.getAllSourcesSync()
         }
 
-        var anySuccess = false
+        var succeeded = 0
+        var failed = 0
         for (source in sources) {
             if (!source.isEnabled) continue
             val count = downloadSource(app, source.url)
             if (count > 0) {
                 dao.updateSourceRuleCount(source.url, count, System.currentTimeMillis())
-                anySuccess = true
+                succeeded++
+            } else {
+                failed++
             }
         }
         mutex.withLock {
             rebuildFeedsLocked(app)
             initialized = true
         }
-        if (anySuccess) AdShieldPreferences.setLastSyncTime(app, System.currentTimeMillis())
+        if (succeeded > 0) AdShieldPreferences.setLastSyncTime(app, System.currentTimeMillis())
         // Same sync also refreshes the optional remote selectors.json (so the manual Sync button applies it at once)
         com.kishan.adshield.accessibility.Selectors.refreshFromRemote(app)
-        getRuleCount()
+        SyncReport(totalRules = getRuleCount(), succeeded = succeeded, failed = failed)
     }
 
     /** @return number of valid domains written, or -1 on failure. */

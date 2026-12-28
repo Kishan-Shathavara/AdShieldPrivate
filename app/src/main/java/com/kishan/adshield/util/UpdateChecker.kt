@@ -7,11 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import com.kishan.adshield.BuildConfig
 import com.kishan.adshield.MainActivity
 import com.kishan.adshield.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -33,6 +35,7 @@ object UpdateChecker {
     const val RELEASES_LATEST_PAGE =
         "https://github.com/Kishan-Shathavara/AdShieldPrivate/releases/latest"
 
+    private const val TAG = "UpdateChecker"
     private const val MAX_APK_BYTES = 150L * 1024 * 1024
     private const val CHANNEL_UPDATES = "adshield_updates_channel"
     private const val NOTIFICATION_ID_UPDATE = 2029
@@ -178,7 +181,10 @@ object UpdateChecker {
                 }
                 result
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            Log.w(TAG, "checkLatestRelease failed: ${e.message}")
             CheckResult.Error(e.message ?: "Network error")
         }
     }
@@ -268,8 +274,12 @@ object UpdateChecker {
                 onProgress(100)
                 DownloadResult.Success(target)
             }
+        } catch (e: CancellationException) {
+            tmp.delete()
+            throw e
         } catch (e: Exception) {
             tmp.delete()
+            Log.w(TAG, "downloadApk failed: ${e.message}")
             DownloadResult.Error(e.message ?: "Download failed")
         }
     }
@@ -288,6 +298,7 @@ object UpdateChecker {
             context.startActivity(intent)
             InstallResult.Launched
         } catch (e: Exception) {
+            Log.w(TAG, "installApk failed: ${e.message}")
             InstallResult.Error(e.message ?: "Could not launch installer")
         }
     }
@@ -299,7 +310,9 @@ object UpdateChecker {
                 android.net.Uri.parse("package:${context.packageName}")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open unknown app sources settings: ${e.message}")
+        }
     }
 
     fun showUpdateNotification(context: Context, update: CheckResult.UpdateAvailable) {
@@ -333,7 +346,9 @@ object UpdateChecker {
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
             nm.notify(NOTIFICATION_ID_UPDATE, n)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "showUpdateNotification failed: ${e.message}")
+        }
     }
 
     fun formatSizeMb(bytes: Long): String {

@@ -1,0 +1,29 @@
+# Detekt configuration layered on top of defaults (buildUponDefaultConfig = true).
+# Existing findings are captured in module detekt-baseline.xml files so CI enforces zero new issues.
+
+complexity:
+  TooManyFunctions:
+    active: false # Compose screens and policy helpers legitimately contain many small functions.
+  LongMethod:
+    active: true
+    allowedLines: 120 # Compose UI functions tend to be longer than pure-JVM helpers.
+  LongParameterList:
+    active: true
+    allowedFunctionParameters: 12
+    ignoreDefaultParameters: true
+
+style:
+  MagicNumber:
+    active: false # UI dimensions, hex colors, and DNS byte offsets are clearer inline.
+  MaxLineLength:
+    active: true
+    maxLineLength: 140
+  WildcardImport:
+    active: false # Idiomatic in Jetpack Compose files.
+  ReturnCount:
+    active: true
+    max: 6
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ["Composable"]

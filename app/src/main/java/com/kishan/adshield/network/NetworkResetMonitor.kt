@@ -392,6 +392,8 @@ object NetworkResetMonitor {
                 .setAutoCancel(true)
                 .build()
             nm.notify(NOTIFICATION_ID, n)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "postResetNotification failed: ${e.message}")
+        }
     }
 }

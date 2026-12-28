@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:HostsParser.kt:HostsParser$c == '#' || c == '!' || c == '[' || line.startsWith("@@")</ID>
+    <ID>ComplexCondition:HostsParser.kt:HostsParser$ch == '^' || ch == '/' || ch == '$' || ch == '*' || ch == '|'</ID>
+    <ID>CyclomaticComplexMethod:HostsParser.kt:HostsParser$fun isValidDomain: Boolean</ID>
+    <ID>CyclomaticComplexMethod:HostsParser.kt:HostsParser$fun parseLine: String?</ID>
+    <ID>CyclomaticComplexMethod:OnDeviceRiskModel.kt:OnDeviceRiskModel$private fun evaluateInternal: RiskAssessment</ID>
+    <ID>EmptyElseBlock:SwipeLimiterTest.kt:SwipeLimiterTest$if (l.tryAcquire(t)) allowed++</ID>
+    <ID>EmptyElseBlock:SwipeLimiterTest.kt:SwipeLimiterTest$if (l.tryAcquire(t)) allowed.add(t)</ID>
+    <ID>LongMethod:OnDeviceRiskModel.kt:OnDeviceRiskModel$private fun evaluateInternal: RiskAssessment</ID>
+    <ID>MaxLineLength:DomainDecisionTest.kt:DomainDecisionTest$val m = sets(feed = listOf("example.com"), block = setOf("good.example.com"), allow = setOf("good.example.com"), auto = setOf("good.example.com"))</ID>
+    <ID>MaxLineLength:ListLogicTest.kt:ListLogicTest$"::1 ip6-localhost"</ID>
+    <ID>MaxLineLength:OemLists.kt:OemLists$"Blocks Samsung's built-in telemetry and ad endpoints. I found no obviously feature-critical names in it, but it is untested on a device."</ID>
+    <ID>MaxLineLength:OemLists.kt:OemLists$"honor"</ID>
+    <ID>MaxLineLength:OnDeviceRiskModelTest.kt:OnDeviceRiskModelTest$assertEquals(sample.riskScore, OnDeviceRiskModel.scoreDomain("trk-918273-metrics-beacon.xyz", threshold = OnDeviceRiskModel.DOMAIN_THRESHOLD_RELAXED).riskScore)</ID>
+    <ID>MaxLineLength:OnDeviceRiskModelTest.kt:OnDeviceRiskModelTest$assertTrue(OnDeviceRiskModel.scoreDomain("trk-918273-metrics-beacon.xyz", threshold = OnDeviceRiskModel.DOMAIN_THRESHOLD_STRICT).isHighRisk)</ID>
+    <ID>ReturnCount:DomainDecision.kt:DomainDecision$fun decide: Result</ID>
+    <ID>ReturnCount:HostsParser.kt:HostsParser$fun isValidDomain: Boolean</ID>
+    <ID>ReturnCount:NetworkResetPolicy.kt:NetworkResetPolicy$fun shouldStartCountdown: Boolean</ID>
+  </CurrentIssues>
+</SmellBaseline>

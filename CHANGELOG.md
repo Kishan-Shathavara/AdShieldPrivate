@@ -16,8 +16,27 @@
   - Shows `ML Risk: XX/100 • reasons…` on `AI-DETECTED` entries in `LogsTab` as well as in `QuarantineActivity`.
   - Added pure Python 3 stdlib offline trainer (`scripts/train_risk_model.py`) to fit weights from labeled CSV data and output Kotlin constants.
 - **One-tap `Restart VPN` banner** in `MainActivity.kt` backed by atomic `AdBlockVpnService.ACTION_RESTART` whenever bypassed apps change while the VPN is running.
-- **Opt-in `Check for Updates` button** (`util/UpdateChecker.kt`) in the About card targeting `Kishan-Shathavara/AdShieldPrivate` `releases/latest` only when tapped.
-- **Unit tests:** added `NetworkResetPolicyTest.kt`, `OnDeviceRiskModelTest.kt`, and `UpdateCheckerTest.kt`.
+- **Private-repo in-app updater** (`util/UpdateChecker.kt`, `util/Http.kt`, `res/xml/file_paths.xml`):
+  - Reads build-time `UPDATE_TOKEN` secret into `BuildConfig.GITHUB_UPDATE_TOKEN` (no runtime token input UI, never hardcoded in source).
+  - Added `SmartDns` DoH fallback (`cloudflare-dns.com` / `dns.google`) in `Http.feeds` when Android system DNS fails.
+  - Added 12-hour update notifications in `BlocklistSyncWorker` (deduped per release tag, opening directly to **ENGINE**).
+  - Direct APK download via GitHub Asset API URL (`Accept: application/octet-stream`) with live progress, SHA-256 verification against release notes, `REQUEST_INSTALL_PACKAGES`, and `FileProvider` install launch.
+- **Optional Shizuku Support (single master toggle)** (`ShizukuSupportCard.kt`, `shizuku/ShizukuManager.kt`, `shizuku/AirplaneModeUserService.kt`, `aidl/.../IAirplaneModeService.aidl`, `data/OemAdPackages.kt`):
+  - Added `dev.rikka.shizuku:api` & `provider` `13.1.5` with R8 keep rules and strictly validated, typed AIDL methods (no arbitrary shell execution).
+  - Single **Shizuku Support (Optional)** switch checks installed status (`moe.shizuku.privileged.api`) and automatically falls back to normal mode when OFF/uninstalled/stopped.
+  - Auto-applies `WRITE_SECURE_SETTINGS` self-grant, battery optimization exemption + `active` standby bucket, and Private DNS conflict fix once Shizuku becomes `READY`.
+  - Unlocks silent Auto reset network modes (`Airplane` / `Mobile Data` / `Wi-Fi`), reversible OEM ad package toggles, and per-app Background Firewall (`BackgroundFirewallDialog`, `RUN_ANY_IN_BACKGROUND`).
+- **Architecture & error-handling hardening:**
+  - Added `MainViewModel.kt` (`AndroidViewModel`) moving DB mutations, blocklist sync, bypass state, and one-shot Snackbar messages out of `AdShieldApp()`.
+  - Added local-only crash logger (`AdShieldApplication.kt` / `CrashLogStore`) saving the latest uncaught stack trace to `filesDir/last_crash.txt` with View / Copy / Clear controls in **ENGINE → About**.
+  - Added `BlocklistManager.SyncReport` + `syncAllRemoteHostsDetailed()` and Snackbar feedback for manual host syncs and settings intents.
+  - Rethrew `CancellationException` across `BlocklistSyncWorker`, `UpdateChecker`, `MainViewModel`, and `AdBlockVpnService`; replaced silent catches with `Log.w` across core services and Shizuku manager.
+  - Added debug-only **LeakCanary `2.14`** (`debugImplementation`) for catching `WebView` / `Context` / `AccessibilityNodeInfo` leaks.
+  - Removed `continue-on-error: true` from CI `Lint` step in `.github/workflows/build_apk.yml` so lint errors fail builds.
+- **Auto reset network MIUI & detection fixes:**
+  - Replaced Control Center / Quick Settings swipes with direct `Settings.ACTION_AIRPLANE_MODE_SETTINGS` (fallback `ACTION_WIRELESS_SETTINGS`) toggling in `YouTubeAdSkipService.kt`, preferring checkable `Switch` nodes over toolbar titles.
+  - Fixed `NetworkResetMonitor.kt` to require `NET_CAPABILITY_VALIDATED` (or captive portal) on cellular, added a 5-second periodic poll fallback, and stopped manual **Test reset** runs from burning retry slots or triggering the 30 s cooldown.
+- **Unit tests:** added `NetworkResetPolicyTest.kt`, `OnDeviceRiskModelTest.kt`, `UpdateCheckerTest.kt`, `OemAdPackagesTest.kt`, and `ErrorHandlingModelsTest.kt`.
 
 ### Changed / Fixed
 - **CI / GitHub Actions (`.github/workflows/build_apk.yml`):**

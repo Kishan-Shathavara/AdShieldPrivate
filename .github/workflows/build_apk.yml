@@ -79,12 +79,14 @@ jobs:
             echo "stable=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Detekt static analysis
+        run: ./gradlew detekt --no-daemon
+
       - name: Lint
-        continue-on-error: true
         run: ./gradlew lintRelease --no-daemon
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew :core:domain:test :app:testDebugUnitTest --no-daemon
 
       - name: Build Signed Release APK
         env:
