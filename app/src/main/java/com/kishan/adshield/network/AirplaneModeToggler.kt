@@ -124,7 +124,7 @@ object AirplaneModeToggler {
             return
         }
         if (!isScreenInteractive(context)) {
-            onResult(false, "Screen is off — Accessibility cannot open Quick Settings")
+            onResult(false, "Screen is off — Accessibility cannot open Airplane Mode settings")
             return
         }
         service.toggleAirplaneModeTile(enable, onResult)

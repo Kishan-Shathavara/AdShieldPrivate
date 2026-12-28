@@ -878,12 +878,17 @@ class YouTubeAdSkipService : AccessibilityService() {
         try { manager.notify(NOTIFICATION_ID_REENABLE, notification) } catch (_: Exception) {}
     }
 
-    // ------------------------------------------------------------------ airplane mode QS toggle
+    // ------------------------------------------------------------------ airplane mode Settings toggle
 
     /**
-     * Opens Quick Settings, locates the Airplane/Aeroplane/Flight mode tile, clicks it when its
-     * current state differs from [enable], verifies via Settings.Global, then dismisses the shade.
-     * Never changes the service's package filter or logs unrelated screen content.
+     * Opens the device's Connection & sharing / Airplane mode Settings screen directly via
+     * [Settings.ACTION_AIRPLANE_MODE_SETTINGS] (fallback: [Settings.ACTION_WIRELESS_SETTINGS]),
+     * finds the Airplane/Aeroplane/Flight mode toggle row (preferring the actual checkable Switch
+     * over any toolbar title), flips it when its state differs from [enable], verifies via
+     * Settings.Global, then presses Back to return.
+     *
+     * Avoids pulling down Control Center / notification shade entirely (works cleanly on MIUI
+     * devices like POCO X2 where left/right swipes open different panels).
      */
     fun toggleAirplaneModeTile(enable: Boolean, onResult: (Boolean, String) -> Unit) {
         mainHandler.post {
@@ -900,23 +905,41 @@ class YouTubeAdSkipService : AccessibilityService() {
                 return@post
             }
             airplaneToggleInFlight = true
-            val opened = try { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) } catch (_: Exception) { false }
+            val opened = openAirplaneSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS) ||
+                openAirplaneSettings(Settings.ACTION_WIRELESS_SETTINGS)
             if (!opened) {
                 airplaneToggleInFlight = false
-                onResult(false, "Could not open Quick Settings")
+                onResult(false, "Could not open Airplane Mode settings")
                 return@post
             }
-            attemptFindAndClickAirplaneTile(enable, attempt = 0, swipedPage = false, onResult = onResult)
+            attemptToggleAirplaneInSettings(enable, attempt = 0, triedWirelessFallback = false, onResult = onResult)
         }
     }
 
-    private fun attemptFindAndClickAirplaneTile(
+    private fun openAirplaneSettings(action: String): Boolean {
+        return try {
+            val intent = Intent(action).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not launch $action: ${e.message}")
+            false
+        }
+    }
+
+    private fun attemptToggleAirplaneInSettings(
         enable: Boolean,
         attempt: Int,
-        swipedPage: Boolean,
+        triedWirelessFallback: Boolean,
         onResult: (Boolean, String) -> Unit
     ) {
-        val delayMs = if (attempt == 0) 850L else 650L
+        val delayMs = if (attempt == 0) 750L else 550L
         mainHandler.postDelayed({
             if (!airplaneToggleInFlight) return@postDelayed
 
@@ -925,52 +948,51 @@ class YouTubeAdSkipService : AccessibilityService() {
                 return@postDelayed
             }
 
-            val hit = tryClickAirplaneTileInWindows(preferTap = attempt >= 2)
+            val hit = tryClickAirplaneSwitchInSettings(enable)
+            if (hit.alreadyInDesiredState) {
+                finishAirplaneToggle(true, "Airplane Mode ${if (enable) "ON" else "OFF"}", onResult)
+                return@postDelayed
+            }
             if (hit.clicked) {
-                // Allow SystemUI/modem to flip Settings.Global, verify, then close the shade.
                 mainHandler.postDelayed({
                     val ok = AirplaneModeToggler.isAirplaneModeOn(applicationContext) == enable
                     if (ok) {
                         finishAirplaneToggle(true, "Airplane Mode ${if (enable) "ON" else "OFF"}", onResult)
                     } else if (hit.bounds != null && !hit.usedGestureTap) {
-                        // MIUI Control Center sometimes accepts ACTION_CLICK without toggling; tap bounds once.
+                        // Some OEM switch wrappers accept ACTION_CLICK without flipping; tap center once.
                         val tapped = tapCenter(hit.bounds)
                         mainHandler.postDelayed({
                             val okAfterTap = AirplaneModeToggler.isAirplaneModeOn(applicationContext) == enable
                             val msg = when {
                                 okAfterTap -> "Airplane Mode ${if (enable) "ON" else "OFF"}"
-                                tapped -> "Tapped tile (${hit.detail}) but Airplane Mode did not change"
-                                else -> "Tile found (${hit.detail}) but tap failed"
+                                tapped -> "Tapped switch (${hit.detail}) but Airplane Mode did not change"
+                                else -> "Switch found (${hit.detail}) but tap failed"
                             }
                             finishAirplaneToggle(okAfterTap, msg, onResult)
-                        }, airplaneToggleToken, 700L)
+                        }, airplaneToggleToken, 650L)
                     } else {
-                        finishAirplaneToggle(false, "Tile clicked (${hit.detail}) but Airplane Mode did not change", onResult)
+                        finishAirplaneToggle(false, "Clicked (${hit.detail}) but Airplane Mode did not change", onResult)
                     }
-                }, airplaneToggleToken, 650L)
+                }, airplaneToggleToken, 600L)
                 return@postDelayed
             }
 
             when {
                 attempt == 0 -> {
-                    // MIUI / OneUI often open notifications first or use a top-right pull for Control Center.
-                    try { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) } catch (_: Exception) {}
-                    attemptFindAndClickAirplaneTile(enable, attempt = 1, swipedPage = swipedPage, onResult = onResult)
+                    attemptToggleAirplaneInSettings(enable, attempt = 1, triedWirelessFallback = triedWirelessFallback, onResult = onResult)
                 }
-                attempt == 1 -> {
-                    // MIUI 12+ Control Center fallback: swipe down from the top-right corner.
-                    performControlCenterSwipeDown()
-                    attemptFindAndClickAirplaneTile(enable, attempt = 2, swipedPage = swipedPage, onResult = onResult)
+                !triedWirelessFallback -> {
+                    // Fallback to Connection & sharing / Wireless settings page.
+                    openAirplaneSettings(Settings.ACTION_WIRELESS_SETTINGS)
+                    attemptToggleAirplaneInSettings(enable, attempt = 2, triedWirelessFallback = true, onResult = onResult)
                 }
-                !swipedPage -> {
-                    // Try scrolling Quick Settings horizontally once in case Airplane tile is on page 2.
-                    performQsSwipeLeft()
-                    attemptFindAndClickAirplaneTile(enable, attempt = 3, swipedPage = true, onResult = onResult)
+                attempt < 3 -> {
+                    attemptToggleAirplaneInSettings(enable, attempt = 3, triedWirelessFallback = true, onResult = onResult)
                 }
                 else -> {
                     finishAirplaneToggle(
                         false,
-                        "Airplane tile not found (${hit.detail}). Ensure it is on Quick Settings / Control Center.",
+                        "Airplane mode switch not found in Settings (${hit.detail})",
                         onResult
                     )
                 }
@@ -981,43 +1003,9 @@ class YouTubeAdSkipService : AccessibilityService() {
     private fun finishAirplaneToggle(ok: Boolean, message: String, onResult: (Boolean, String) -> Unit) {
         airplaneToggleInFlight = false
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-            } else {
-                performGlobalAction(GLOBAL_ACTION_BACK)
-            }
+            performGlobalAction(GLOBAL_ACTION_BACK)
         } catch (_: Exception) {}
         onResult(ok, message)
-    }
-
-    private fun performControlCenterSwipeDown() {
-        try {
-            val dm = resources.displayMetrics
-            val x = dm.widthPixels * 0.85f
-            val path = Path().apply {
-                moveTo(x, dm.heightPixels * 0.02f)
-                lineTo(x, dm.heightPixels * 0.45f)
-            }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 320L))
-                .build()
-            dispatchGesture(gesture, null, null)
-        } catch (_: Exception) {}
-    }
-
-    private fun performQsSwipeLeft() {
-        try {
-            val dm = resources.displayMetrics
-            val y = dm.heightPixels * 0.35f
-            val path = Path().apply {
-                moveTo(dm.widthPixels * 0.85f, y)
-                lineTo(dm.widthPixels * 0.15f, y)
-            }
-            val gesture = GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(path, 0L, 280L))
-                .build()
-            dispatchGesture(gesture, null, null)
-        } catch (_: Exception) {}
     }
 
     private fun tapCenter(bounds: Rect): Boolean {
@@ -1035,15 +1023,16 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
     }
 
-    private data class TileHit(
+    private data class SettingsHit(
         val clicked: Boolean,
+        val alreadyInDesiredState: Boolean,
         val usedGestureTap: Boolean,
         val bounds: Rect?,
         val detail: String
     )
 
     @Suppress("DEPRECATION")
-    private fun tryClickAirplaneTileInWindows(preferTap: Boolean): TileHit {
+    private fun tryClickAirplaneSwitchInSettings(enable: Boolean): SettingsHit {
         val winRoots = mutableListOf<AccessibilityNodeInfo>()
         try {
             val wList = windows
@@ -1051,7 +1040,7 @@ class YouTubeAdSkipService : AccessibilityService() {
                 for (w in wList) {
                     val r = w.root ?: continue
                     val pkg = r.packageName?.toString()?.lowercase()
-                    if (pkg == null || pkg.contains("systemui")) {
+                    if (pkg == null || pkg.contains("settings")) {
                         winRoots.add(r)
                     } else {
                         try { r.recycle() } catch (_: Exception) {}
@@ -1064,7 +1053,7 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
 
         val owned = ArrayList<AccessibilityNodeInfo>()
-        var matchedNode: AccessibilityNodeInfo? = null
+        val candidates = ArrayList<AccessibilityNodeInfo>()
         var visited = 0
         var lastPkg = "none"
         try {
@@ -1074,23 +1063,16 @@ class YouTubeAdSkipService : AccessibilityService() {
                 lastPkg = r.packageName?.toString() ?: lastPkg
                 queue.add(r to 0)
             }
-            while (queue.isNotEmpty() && visited < 800 && matchedNode == null) {
+            while (queue.isNotEmpty() && visited < 800) {
                 val (node, depth) = queue.removeFirst()
                 visited++
                 val text = node.text?.toString()?.trim()
                 val desc = node.contentDescription?.toString()?.trim()
-                val viewId = node.viewIdResourceName?.lowercase() ?: ""
-
-                // Accept short labels or explicit airplane/flight QS resource IDs; skip long notification body text.
-                val shortLabelMatch =
+                val labelMatch =
                     (desc != null && desc.length <= 45 && NetworkResetPolicy.isAirplaneTileLabel(desc)) ||
                         (text != null && text.length <= 35 && NetworkResetPolicy.isAirplaneTileLabel(text))
-                val idMatch = (viewId.contains("airplane") || viewId.contains("flight")) &&
-                    (viewId.contains("tile") || viewId.contains("qs") || viewId.contains("control"))
-
-                if ((shortLabelMatch || idMatch) && isInsideSystemUi(node)) {
-                    matchedNode = node
-                    break
+                if (labelMatch) {
+                    candidates.add(node)
                 }
                 if (depth < 30) {
                     for (i in 0 until node.childCount) {
@@ -1101,35 +1083,54 @@ class YouTubeAdSkipService : AccessibilityService() {
                 }
             }
 
-            if (matchedNode == null) {
-                return TileHit(false, false, null, "$visited nodes in $lastPkg")
+            if (candidates.isEmpty()) {
+                return SettingsHit(false, false, false, null, "$visited nodes in $lastPkg")
             }
 
-            val clickable = findClickableSelfOrAncestor(matchedNode, owned, maxSteps = 6)
-            val bounds = Rect()
-            (clickable ?: matchedNode).getBoundsInScreen(bounds)
-            val label = matchedNode.contentDescription?.toString()
-                ?: matchedNode.text?.toString()
-                ?: matchedNode.viewIdResourceName
-                ?: "tile"
+            // Pass 1: strongly prefer a row containing an actual checkable Switch/CheckBox/ToggleButton.
+            for (cand in candidates) {
+                val switchNode = findCheckableInRow(cand, owned)
+                if (switchNode != null && switchNode.isEnabled) {
+                    if (switchNode.isChecked == enable) {
+                        return SettingsHit(false, true, false, null, "switch already ${if (enable) "ON" else "OFF"}")
+                    }
+                    val bounds = Rect()
+                    switchNode.getBoundsInScreen(bounds)
+                    val label = cand.text?.toString() ?: cand.contentDescription?.toString() ?: "switch"
+                    if (switchNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return SettingsHit(true, false, false, bounds, label)
+                    }
+                    val rowClickable = findClickableSelfOrAncestor(cand, owned, maxSteps = 5)
+                    if (rowClickable != null && rowClickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        rowClickable.getBoundsInScreen(bounds)
+                        return SettingsHit(true, false, false, bounds, label)
+                    }
+                    val tapped = tapCenter(bounds)
+                    return SettingsHit(tapped, false, tapped, bounds, label)
+                }
+            }
 
-            // On MIUI Control Center fallback attempts, or when no clickable ancestor exists, tap center directly.
-            if (preferTap || clickable == null) {
+            // Pass 2: fallback to a clickable non-toolbar row matching the Airplane/Aeroplane label.
+            for (cand in candidates) {
+                val clickable = findClickableSelfOrAncestor(cand, owned, maxSteps = 5) ?: continue
+                val cls = clickable.className?.toString()?.lowercase() ?: ""
+                if (cls.contains("toolbar") || cls.contains("actionbar")) continue
+                val bounds = Rect()
+                clickable.getBoundsInScreen(bounds)
+                val label = cand.text?.toString() ?: cand.contentDescription?.toString() ?: "row"
+                // Skip tiny top action-bar buttons (likely Back or Title).
+                if (bounds.bottom <= (resources.displayMetrics.heightPixels * 0.12f)) continue
+                if (clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return SettingsHit(true, false, false, bounds, label)
+                }
                 val tapped = tapCenter(bounds)
-                if (tapped) return TileHit(true, true, bounds, label)
+                return SettingsHit(tapped, false, tapped, bounds, label)
             }
 
-            val clicked = clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-            if (clicked) {
-                return TileHit(true, false, bounds, label)
-            }
-
-            // Final fallback if ACTION_CLICK returned false.
-            val tapped = tapCenter(bounds)
-            return TileHit(tapped, tapped, bounds, label)
+            return SettingsHit(false, false, false, null, "${candidates.size} label(s) matched, no switch in $lastPkg")
         } catch (e: Exception) {
-            Log.w(TAG, "Error clicking Airplane tile: ${e.message}")
-            return TileHit(false, false, null, "error: ${e.message}")
+            Log.w(TAG, "Error toggling Airplane mode in Settings: ${e.message}")
+            return SettingsHit(false, false, false, null, "error: ${e.message}")
         } finally {
             for (n in owned) {
                 try { n.recycle() } catch (_: Exception) {}
@@ -1137,15 +1138,56 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
     }
 
-    private fun isInsideSystemUi(node: AccessibilityNodeInfo): Boolean {
-        val pkg = node.packageName?.toString()?.lowercase() ?: return true
-        return pkg.contains("systemui")
+    /** Walks up to the enclosing row container and looks for a checkable Switch/CheckBox descendant. */
+    private fun findCheckableInRow(
+        node: AccessibilityNodeInfo,
+        owned: MutableList<AccessibilityNodeInfo>
+    ): AccessibilityNodeInfo? {
+        if (node.isCheckable) return node
+        var row = try { node.parent } catch (_: Exception) { null }
+        var up = 0
+        while (row != null && up < 4) {
+            owned.add(row)
+            val found = findCheckableDescendant(row, owned, maxDepth = 4, maxNodes = 25)
+            if (found != null) return found
+            row = try { row.parent } catch (_: Exception) { null }
+            up++
+        }
+        return null
+    }
+
+    private fun findCheckableDescendant(
+        root: AccessibilityNodeInfo,
+        owned: MutableList<AccessibilityNodeInfo>,
+        maxDepth: Int,
+        maxNodes: Int
+    ): AccessibilityNodeInfo? {
+        val q = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+        q.add(root to 0)
+        var seen = 0
+        while (q.isNotEmpty() && seen < maxNodes) {
+            val (cur, d) = q.removeFirst()
+            seen++
+            if (cur !== root && cur.isCheckable) return cur
+            val cls = cur.className?.toString()?.lowercase() ?: ""
+            if (cur !== root && (cls.contains("switch") || cls.contains("togglebutton") || cls.contains("checkbox"))) {
+                return cur
+            }
+            if (d < maxDepth) {
+                for (i in 0 until cur.childCount) {
+                    val c = try { cur.getChild(i) } catch (_: Exception) { null } ?: continue
+                    owned.add(c)
+                    q.add(c to d + 1)
+                }
+            }
+        }
+        return null
     }
 
     private fun findClickableSelfOrAncestor(
         node: AccessibilityNodeInfo,
         owned: MutableList<AccessibilityNodeInfo>,
-        maxSteps: Int = 6
+        maxSteps: Int = 5
     ): AccessibilityNodeInfo? {
         if (node.isClickable && node.isEnabled) return node
         var curr = try { node.parent } catch (_: Exception) { null }

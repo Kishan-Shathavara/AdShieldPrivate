@@ -204,7 +204,7 @@ fun AutoResetNetworkCard() {
                                     AirplaneModeToggler.Method.ROOT ->
                                         "Mode: Root (works even when screen is off)."
                                     AirplaneModeToggler.Method.ACCESSIBILITY ->
-                                        "Mode: Accessibility Quick Settings (requires screen unlocked and Airplane tile in Quick Settings)."
+                                        "Mode: Accessibility Settings (opens Connection & sharing / Airplane mode setting; requires screen unlocked)."
                                     AirplaneModeToggler.Method.UNAVAILABLE ->
                                         "Setup needed: Android 10+ requires Accessibility Service (or root) to toggle Airplane Mode."
                                 },
