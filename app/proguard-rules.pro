@@ -5,6 +5,8 @@
 -keep class com.kishan.adshield.vpn.AdBlockVpnService { *; }
 -keep class com.kishan.adshield.accessibility.YouTubeAdSkipService { *; }
 -keep class com.kishan.adshield.service.** { *; }
+-keep class com.kishan.adshield.shizuku.** { *; }
+-keep class rikka.shizuku.ShizukuProvider { *; }
 
 # OkHttp optional TLS providers
 -dontwarn org.bouncycastle.**

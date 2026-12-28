@@ -43,6 +43,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kishan.adshield.data.*
 import com.kishan.adshield.security.OnDeviceRiskModel
+import com.kishan.adshield.shizuku.ShizukuManager
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.AutoStartHelper
 import com.kishan.adshield.util.UpdateChecker
@@ -69,6 +70,8 @@ fun DashboardTab(
     onOpenAccessibility: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shizukuState by ShizukuManager.stateFlow.collectAsState()
     val powerManager = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     var isIgnoringBattery by remember {
         mutableStateOf(powerManager.isIgnoringBatteryOptimizations(context.packageName))
@@ -558,17 +561,35 @@ fun DashboardTab(
                         Spacer(Modifier.height(6.dp))
                         Text("Grant battery optimization exemption so OEM task managers (MIUI, One UI, ColorOS) do not terminate AdShield during deep sleep.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFF1F5F9))
                         Spacer(Modifier.height(12.dp))
-                        Button(
-                            onClick = {
-                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                    data = Uri.parse("package:${context.packageName}")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                        data = Uri.parse("package:${context.packageName}")
+                                    }
+                                    context.startActivity(intent)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF050B14))
+                            ) {
+                                Text("Exempt from Battery Optimization", fontWeight = FontWeight.Bold)
+                            }
+                            if (shizukuState == ShizukuManager.State.READY) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            if (ShizukuManager.exemptBatteryOptimization(context)) {
+                                                isIgnoringBattery = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF00E676)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E676))
+                                ) {
+                                    Text("Fix via Shizuku", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                context.startActivity(intent)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF050B14))
-                        ) {
-                            Text("Exempt from Battery Optimization", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

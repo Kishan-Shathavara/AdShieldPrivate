@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
 import com.kishan.adshield.network.AirplaneModeToggler
 import com.kishan.adshield.network.NetworkResetMonitor
+import com.kishan.adshield.shizuku.ShizukuManager
 import com.kishan.adshield.ui.theme.AdShieldColors
 import com.kishan.adshield.util.AdShieldPreferences
 import java.text.SimpleDateFormat
@@ -41,6 +42,7 @@ import java.util.Date
 fun AutoResetNetworkCard() {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(AdShieldPreferences.isAutoResetNetworkEnabled(context)) }
+    var resetMode by remember { mutableStateOf(AdShieldPreferences.getAutoResetMode(context)) }
     var waitSec by remember { mutableIntStateOf(AdShieldPreferences.getAutoResetWaitSec(context)) }
     var offDelaySec by remember { mutableIntStateOf(AdShieldPreferences.getAutoResetOffDelaySec(context)) }
     var notifyOnReset by remember { mutableStateOf(AdShieldPreferences.isAutoResetNotifyEnabled(context)) }
@@ -48,21 +50,24 @@ fun AutoResetNetworkCard() {
     val isResetting by NetworkResetMonitor.isResettingFlow.collectAsStateWithLifecycle()
     val resetStats by NetworkResetMonitor.resetStatsFlow.collectAsStateWithLifecycle()
     val isAccessibilityOn by YouTubeAdSkipService.isServiceEnabledFlow.collectAsStateWithLifecycle()
+    val shizukuState by ShizukuManager.stateFlow.collectAsStateWithLifecycle()
     var hasRoot by remember { mutableStateOf(AirplaneModeToggler.hasSuBinary()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasRoot = AirplaneModeToggler.hasSuBinary()
+                ShizukuManager.refreshState(context)
                 NetworkResetMonitor.refreshStats(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val activeMethod = remember(hasRoot, isAccessibilityOn) {
+    val activeMethod = remember(hasRoot, shizukuState, isAccessibilityOn) {
         when {
             hasRoot -> AirplaneModeToggler.Method.ROOT
+            shizukuState == ShizukuManager.State.READY -> AirplaneModeToggler.Method.SHIZUKU
             isAccessibilityOn -> AirplaneModeToggler.Method.ACCESSIBILITY
             else -> AirplaneModeToggler.Method.UNAVAILABLE
         }
@@ -123,6 +128,40 @@ fun AutoResetNetworkCard() {
                 Column(modifier = Modifier.padding(top = 14.dp)) {
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(AdShieldColors.Divider))
                     Spacer(Modifier.height(12.dp))
+
+                    if (hasRoot || shizukuState == ShizukuManager.State.READY) {
+                        Text(
+                            "Reset mode (Shizuku / Root)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AdShieldColors.TextPrimary
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                AdShieldPreferences.AUTO_RESET_MODE_AIRPLANE to "Airplane",
+                                AdShieldPreferences.AUTO_RESET_MODE_MOBILE_DATA to "Mobile Data",
+                                AdShieldPreferences.AUTO_RESET_MODE_WIFI to "Wi-Fi"
+                            ).forEach { (modeKey, label) ->
+                                FilterChip(
+                                    selected = resetMode == modeKey,
+                                    onClick = {
+                                        resetMode = modeKey
+                                        AdShieldPreferences.setAutoResetMode(context, modeKey)
+                                    },
+                                    label = { Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = AdShieldColors.CyanContainer,
+                                        selectedLabelColor = AdShieldColors.Cyan
+                                    )
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
 
                     DurationSelector(
                         label = "Wait before Airplane Mode ON",
@@ -202,11 +241,13 @@ fun AutoResetNetworkCard() {
                             Text(
                                 text = when (activeMethod) {
                                     AirplaneModeToggler.Method.ROOT ->
-                                        "Mode: Root (works even when screen is off)."
+                                        "Mode: Root (silent, works even when screen is off)."
+                                    AirplaneModeToggler.Method.SHIZUKU ->
+                                        "Mode: Shizuku (silent, no Settings popup, works even when screen is off)."
                                     AirplaneModeToggler.Method.ACCESSIBILITY ->
                                         "Mode: Accessibility Settings (opens Connection & sharing / Airplane mode setting; requires screen unlocked)."
                                     AirplaneModeToggler.Method.UNAVAILABLE ->
-                                        "Setup needed: Android 10+ requires Accessibility Service (or root) to toggle Airplane Mode."
+                                        "Setup needed: enable Shizuku Support below (recommended, silent & screen off) or enable Accessibility Service."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (activeMethod == AirplaneModeToggler.Method.UNAVAILABLE) Color(0xFFFFB74D) else AdShieldColors.TextMuted

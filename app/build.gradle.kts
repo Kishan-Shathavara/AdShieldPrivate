@@ -84,6 +84,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
     packaging {
         resources {
@@ -133,6 +134,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // HTTP/2 + connection pooling for DoH and blocklist downloads
     implementation(libs.okhttp)
+    // Optional silent privileged execution for Auto reset network (Android 11+ non-root)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

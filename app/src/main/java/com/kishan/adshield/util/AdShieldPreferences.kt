@@ -31,6 +31,8 @@ object AdShieldPreferences {
     private const val KEY_BROWSER_POPUP_SHIELD = "key_browser_popup_shield"
     private const val KEY_LINK_GUARDIAN = "key_link_guardian_enabled"
     private const val KEY_AUTO_RESET_NETWORK = "key_auto_reset_network"
+    private const val KEY_AUTO_RESET_MODE = "key_auto_reset_mode"
+    private const val KEY_SHIZUKU_SUPPORT = "key_shizuku_support_enabled"
     private const val KEY_AUTO_RESET_WAIT_SEC = "key_auto_reset_wait_sec"
     private const val KEY_AUTO_RESET_OFF_DELAY_SEC = "key_auto_reset_off_delay_sec"
     private const val KEY_AUTO_RESET_NOTIFY = "key_auto_reset_notify"
@@ -272,6 +274,29 @@ object AdShieldPreferences {
     fun isLinkGuardianEnabled(context: Context) = prefs(context).getBoolean(KEY_LINK_GUARDIAN, true)
     fun setLinkGuardianEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit().putBoolean(KEY_LINK_GUARDIAN, enabled).apply()
+
+    const val AUTO_RESET_MODE_AIRPLANE = "AIRPLANE"
+    const val AUTO_RESET_MODE_MOBILE_DATA = "MOBILE_DATA"
+    const val AUTO_RESET_MODE_WIFI = "WIFI"
+    val AUTO_RESET_MODES = listOf(AUTO_RESET_MODE_AIRPLANE, AUTO_RESET_MODE_MOBILE_DATA, AUTO_RESET_MODE_WIFI)
+
+    /** Master opt-in switch for optional Shizuku integration across all supported features. */
+    fun isShizukuSupportEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SHIZUKU_SUPPORT, false)
+
+    fun setShizukuSupportEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_SHIZUKU_SUPPORT, enabled).apply()
+
+    /** Auto reset network mode (AIRPLANE works everywhere; MOBILE_DATA and WIFI require Shizuku/Root). */
+    fun getAutoResetMode(context: Context): String {
+        val v = prefs(context).getString(KEY_AUTO_RESET_MODE, AUTO_RESET_MODE_AIRPLANE) ?: AUTO_RESET_MODE_AIRPLANE
+        return if (v in AUTO_RESET_MODES) v else AUTO_RESET_MODE_AIRPLANE
+    }
+
+    fun setAutoResetMode(context: Context, mode: String) {
+        val clean = if (mode in AUTO_RESET_MODES) mode else AUTO_RESET_MODE_AIRPLANE
+        prefs(context).edit().putString(KEY_AUTO_RESET_MODE, clean).apply()
+    }
 
     /** Auto reset network by cycling Airplane Mode ON/OFF when mobile network drops. */
     fun isAutoResetNetworkEnabled(context: Context) = prefs(context).getBoolean(KEY_AUTO_RESET_NETWORK, false)

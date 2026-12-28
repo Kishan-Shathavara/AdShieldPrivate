@@ -6,6 +6,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import com.kishan.adshield.accessibility.YouTubeAdSkipService
+import com.kishan.adshield.shizuku.ShizukuManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -13,9 +14,11 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Toggles Airplane Mode on Android 10+ using the best available mechanism:
- *  1. Root (`su`): works even when the screen is off or locked.
- *  2. Accessibility Quick Settings tile (via [YouTubeAdSkipService]): works without root when the
- *     screen is on and the Airplane/Aeroplane mode tile is available in Quick Settings.
+ *  1. Root (`su`): silent, works even when the screen is off or locked.
+ *  2. Shizuku (`UserService`): silent, no root needed (Android 11+ Wireless debugging),
+ *     works even when the screen is off or locked.
+ *  3. Accessibility Settings (via [YouTubeAdSkipService]): opens Connection & sharing /
+ *     Airplane mode settings directly when the screen is unlocked.
  *
  * Note: Android 10+ forbids regular apps from sending `ACTION_AIRPLANE_MODE_CHANGED` (protected
  * broadcast), so WRITE_SECURE_SETTINGS alone cannot toggle the cellular radio reliably.
@@ -24,7 +27,7 @@ object AirplaneModeToggler {
     private const val TAG = "AirplaneModeToggler"
     private const val ROOT_CMD_TIMEOUT_SEC = 5L
 
-    enum class Method { ROOT, ACCESSIBILITY, UNAVAILABLE }
+    enum class Method { ROOT, SHIZUKU, ACCESSIBILITY, UNAVAILABLE }
 
     @Volatile
     private var cachedRootAvailable: Boolean? = null
@@ -60,6 +63,7 @@ object AirplaneModeToggler {
 
     fun getActiveMethod(context: Context): Method = when {
         hasSuBinary() -> Method.ROOT
+        ShizukuManager.isReady() -> Method.SHIZUKU
         YouTubeAdSkipService.instance != null -> Method.ACCESSIBILITY
         else -> Method.UNAVAILABLE
     }
@@ -82,14 +86,102 @@ object AirplaneModeToggler {
                 if (ok) {
                     onResult(true, "Root toggled Airplane Mode ${if (enable) "ON" else "OFF"}")
                 } else {
-                    // Fall back to Accessibility if root command was denied.
-                    tryAccessibility(app, enable, onResult)
+                    tryShizukuOrAccessibility(app, enable, onResult)
                 }
             }, "adshield-airplane-root").apply { isDaemon = true }.start()
             return
         }
 
-        tryAccessibility(app, enable, onResult)
+        tryShizukuOrAccessibility(app, enable, onResult)
+    }
+
+    /**
+     * Toggles the radio for a given Auto reset network mode:
+     *  - `AIRPLANE`: Root -> Shizuku -> Accessibility Settings
+     *  - `MOBILE_DATA`: Root -> Shizuku (`svc data`), falling back to `AIRPLANE` if unavailable
+     *  - `WIFI`: Root -> Shizuku (`svc wifi`), falling back to `AIRPLANE` if unavailable
+     */
+    fun setResetRadioState(
+        context: Context,
+        mode: String,
+        enableRadioOff: Boolean,
+        onResult: (success: Boolean, message: String) -> Unit
+    ) {
+        val app = context.applicationContext ?: context
+        when (mode) {
+            com.kishan.adshield.util.AdShieldPreferences.AUTO_RESET_MODE_MOBILE_DATA -> {
+                val dataEnable = !enableRadioOff
+                if (hasSuBinary()) {
+                    Thread({
+                        if (runRootShell("svc data ${if (dataEnable) "enable" else "disable"}")) {
+                            onResult(true, "Root toggled Mobile Data ${if (dataEnable) "ON" else "OFF"}")
+                        } else if (ShizukuManager.isReady()) {
+                            ShizukuManager.setMobileData(app, dataEnable, onResult)
+                        } else {
+                            setAirplaneMode(app, enableRadioOff, onResult)
+                        }
+                    }, "adshield-root-data").apply { isDaemon = true }.start()
+                } else if (ShizukuManager.isReady()) {
+                    ShizukuManager.setMobileData(app, dataEnable, onResult)
+                } else {
+                    setAirplaneMode(app, enableRadioOff, onResult)
+                }
+            }
+            com.kishan.adshield.util.AdShieldPreferences.AUTO_RESET_MODE_WIFI -> {
+                val wifiEnable = !enableRadioOff
+                if (hasSuBinary()) {
+                    Thread({
+                        if (runRootShell("svc wifi ${if (wifiEnable) "enable" else "disable"}")) {
+                            onResult(true, "Root toggled Wi-Fi ${if (wifiEnable) "ON" else "OFF"}")
+                        } else if (ShizukuManager.isReady()) {
+                            ShizukuManager.setWifiEnabled(app, wifiEnable, onResult)
+                        } else {
+                            setAirplaneMode(app, enableRadioOff, onResult)
+                        }
+                    }, "adshield-root-wifi").apply { isDaemon = true }.start()
+                } else if (ShizukuManager.isReady()) {
+                    ShizukuManager.setWifiEnabled(app, wifiEnable, onResult)
+                } else {
+                    setAirplaneMode(app, enableRadioOff, onResult)
+                }
+            }
+            else -> setAirplaneMode(app, enableRadioOff, onResult)
+        }
+    }
+
+    private fun runRootShell(cmd: String): Boolean {
+        return try {
+            val proc = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            val finished = proc.waitFor(ROOT_CMD_TIMEOUT_SEC, TimeUnit.SECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                return false
+            }
+            proc.exitValue() == 0
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun tryShizukuOrAccessibility(
+        context: Context,
+        enable: Boolean,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        if (ShizukuManager.isReady()) {
+            ShizukuManager.setAirplaneMode(context, enable) { ok, msg ->
+                if (ok) {
+                    onResult(true, msg)
+                } else {
+                    // Fall back to Accessibility Settings if Shizuku died mid-call.
+                    tryAccessibility(context, enable) { accOk, accMsg ->
+                        if (accOk) onResult(true, accMsg) else onResult(false, msg)
+                    }
+                }
+            }
+            return
+        }
+        tryAccessibility(context, enable, onResult)
     }
 
     suspend fun setAirplaneModeSuspend(context: Context, enable: Boolean): Pair<Boolean, String> =
@@ -105,11 +197,11 @@ object AirplaneModeToggler {
             }
             var result: Pair<Boolean, String> = false to "Unavailable"
             val latch = java.util.concurrent.CountDownLatch(1)
-            tryAccessibility(app, enable) { ok, msg ->
+            tryShizukuOrAccessibility(app, enable) { ok, msg ->
                 result = ok to msg
                 latch.countDown()
             }
-            val finished = try { latch.await(8, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
+            val finished = try { latch.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
             if (!finished) false to "Timed out toggling Airplane Mode" else result
         }
 

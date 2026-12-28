@@ -43,6 +43,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kishan.adshield.data.*
 import com.kishan.adshield.security.OnDeviceRiskModel
+import com.kishan.adshield.shizuku.ShizukuManager
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.AutoStartHelper
 import com.kishan.adshield.util.UpdateChecker
@@ -262,6 +263,157 @@ fun AddSourceDialog(onDismiss: () -> Unit, onAddSource: (String, String) -> Unit
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E5FF), contentColor = Color(0xFF030712))
                     ) {
                         Text("Add Threat Feed", fontWeight = FontWeight.Black)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Optional Shizuku-powered per-app background execution limiter (`RUN_ANY_IN_BACKGROUND`).
+ * Only opened when Shizuku is ready; completely reversible per app.
+ */
+@Composable
+fun BackgroundFirewallDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var searchQuery by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(true) }
+    var restrictedMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var statusText by remember { mutableStateOf<String?>(null) }
+
+    val apps by produceState<List<InstalledAppItem>>(initialValue = emptyList()) {
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val launchable = try {
+                pm.queryIntentActivities(launchIntent, 0).map { it.activityInfo.packageName }.toSet()
+            } catch (_: Exception) {
+                emptySet()
+            }
+            val list = launchable
+                .filter { it != context.packageName }
+                .mapNotNull { pkg ->
+                    try {
+                        val ai = pm.getApplicationInfo(pkg, 0)
+                        InstalledAppItem(pm.getApplicationLabel(ai).toString(), pkg, false)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                .sortedBy { it.name.lowercase() }
+            value = list
+            isLoading = false
+        }
+    }
+
+    val filtered = apps.filter {
+        searchQuery.isBlank() || it.name.contains(searchQuery, true) || it.packageName.contains(searchQuery, true)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, Color(0xFF243656)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF090F1C))
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "BACKGROUND FIREWALL",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.8.sp,
+                            color = Color(0xFFF1F5F9)
+                        )
+                        Text(
+                            "Restrict noisy apps via Shizuku (RUN_ANY_IN_BACKGROUND)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF94A3B8))
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search installed apps...", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(18.dp)) },
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF00E5FF),
+                        unfocusedBorderColor = Color(0xFF1B283E),
+                        focusedContainerColor = Color(0xFF0D1526),
+                        unfocusedContainerColor = Color(0xFF0D1526)
+                    )
+                )
+
+                statusText?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFF80F0FF))
+                }
+
+                Spacer(Modifier.height(10.dp))
+                if (isLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = Color(0xFF00E5FF))
+                    }
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(filtered, key = { it.packageName }) { app ->
+                            LaunchedEffect(app.packageName) {
+                                if (!restrictedMap.containsKey(app.packageName)) {
+                                    val r = ShizukuManager.isBackgroundRestricted(context, app.packageName)
+                                    restrictedMap = restrictedMap + (app.packageName to r)
+                                }
+                            }
+                            val restricted = restrictedMap[app.packageName] == true
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1526)),
+                                border = BorderStroke(1.dp, if (restricted) Color(0xFF00E5FF).copy(alpha = 0.5f) else Color(0xFF1B283E)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(app.name, fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(app.packageName, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Switch(
+                                        checked = restricted,
+                                        onCheckedChange = { shouldRestrict ->
+                                            scope.launch {
+                                                val ok = ShizukuManager.setBackgroundRestricted(context, app.packageName, shouldRestrict)
+                                                if (ok) {
+                                                    restrictedMap = restrictedMap + (app.packageName to shouldRestrict)
+                                                    statusText = "${app.name}: background ${if (shouldRestrict) "restricted" else "allowed"}"
+                                                } else {
+                                                    statusText = "Failed to update ${app.name}"
+                                                }
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF030712), checkedTrackColor = Color(0xFF00E5FF))
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

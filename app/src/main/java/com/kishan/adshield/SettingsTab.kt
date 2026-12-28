@@ -238,6 +238,11 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
             AutoResetNetworkCard()
         }
 
+        // Unified optional Shizuku support card
+        item {
+            ShizukuSupportCard()
+        }
+
         // SECTION 2: PER-APP FIREWALL & BANKING SECURITY
         item {
             Text("// PER-APP FIREWALL & BANKING INTEGRATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF64748B))

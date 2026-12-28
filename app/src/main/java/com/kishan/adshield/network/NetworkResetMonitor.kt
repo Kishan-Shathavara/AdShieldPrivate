@@ -44,6 +44,7 @@ object NetworkResetMonitor {
     @Volatile private var isMonitoring = false
     @Volatile private var isResetting = false
     @Volatile private var weEnabledAirplaneMode = false
+    @Volatile private var activeResetMode = AdShieldPreferences.AUTO_RESET_MODE_AIRPLANE
     @Volatile private var cooldownUntilElapsedMs = 0L
     @Volatile private var consecutiveResets = 0
 
@@ -54,6 +55,7 @@ object NetworkResetMonitor {
     fun syncWithPreferences(context: Context) {
         val app = context.applicationContext ?: context
         appContext = app
+        com.kishan.adshield.shizuku.ShizukuManager.initialize(app)
         refreshStats(app)
         if (AdShieldPreferences.isAutoResetNetworkEnabled(app)) {
             start(app)
@@ -244,9 +246,16 @@ object NetworkResetMonitor {
     private fun activateAirplaneMode(app: Context, isManualTest: Boolean) {
         isResetting = true
         isResettingFlow.value = true
-        statusFlow.value = "Turning Airplane Mode ON..."
+        val mode = AdShieldPreferences.getAutoResetMode(app)
+        activeResetMode = mode
+        val modeLabel = when (mode) {
+            AdShieldPreferences.AUTO_RESET_MODE_MOBILE_DATA -> "Mobile Data"
+            AdShieldPreferences.AUTO_RESET_MODE_WIFI -> "Wi-Fi"
+            else -> "Airplane Mode"
+        }
+        statusFlow.value = "Resetting $modeLabel (turning ${if (mode == AdShieldPreferences.AUTO_RESET_MODE_AIRPLANE) "ON" else "OFF"})..."
 
-        AirplaneModeToggler.setAirplaneMode(app, true) { ok, msg ->
+        AirplaneModeToggler.setResetRadioState(app, mode, enableRadioOff = true) { ok, msg ->
             mainHandler.post {
                 if (!ok) {
                     isResetting = false
@@ -272,17 +281,27 @@ object NetworkResetMonitor {
             restoreAirplaneModeOff(app, attempt = 0)
             return
         }
-        statusFlow.value = "Airplane Mode ON — turning OFF in ${offSecondsLeft}s"
+        val modeLabel = when (activeResetMode) {
+            AdShieldPreferences.AUTO_RESET_MODE_MOBILE_DATA -> "Mobile Data OFF"
+            AdShieldPreferences.AUTO_RESET_MODE_WIFI -> "Wi-Fi OFF"
+            else -> "Airplane Mode ON"
+        }
+        statusFlow.value = "$modeLabel — restoring in ${offSecondsLeft}s"
         offSecondsLeft--
         mainHandler.postDelayed({ tickOffCountdown(app) }, timerToken, 1_000L)
     }
 
     private fun restoreAirplaneModeOff(app: Context, attempt: Int) {
-        statusFlow.value = "Turning Airplane Mode OFF..."
-        AirplaneModeToggler.setAirplaneMode(app, false) { ok, msg ->
+        val modeLabel = when (activeResetMode) {
+            AdShieldPreferences.AUTO_RESET_MODE_MOBILE_DATA -> "Mobile Data"
+            AdShieldPreferences.AUTO_RESET_MODE_WIFI -> "Wi-Fi"
+            else -> "Airplane Mode"
+        }
+        statusFlow.value = "Restoring $modeLabel..."
+        AirplaneModeToggler.setResetRadioState(app, activeResetMode, enableRadioOff = false) { ok, msg ->
             mainHandler.post {
                 if (!ok && attempt < MAX_OFF_RETRIES) {
-                    statusFlow.value = "Retrying Airplane Mode OFF (${attempt + 1}/$MAX_OFF_RETRIES)..."
+                    statusFlow.value = "Retrying $modeLabel restore (${attempt + 1}/$MAX_OFF_RETRIES)..."
                     mainHandler.postDelayed({ restoreAirplaneModeOff(app, attempt + 1) }, timerToken, 2_000L)
                     return@post
                 }
@@ -309,7 +328,7 @@ object NetworkResetMonitor {
                         mainHandler.postDelayed({ evaluateNetworkState() }, timerToken, NetworkResetPolicy.nextCooldownMs(waitSec))
                     }
                 } else {
-                    statusFlow.value = "Could not turn Airplane Mode OFF: $msg"
+                    statusFlow.value = "Could not restore $modeLabel: $msg"
                 }
             }
         }

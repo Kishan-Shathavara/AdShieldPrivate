@@ -31,7 +31,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kishan.adshield.accessibility.AccessibilityToggler
 import com.kishan.adshield.data.AppDatabase
 import com.kishan.adshield.data.BlocklistManager
+import com.kishan.adshield.data.OemAdPackages
 import com.kishan.adshield.data.OemLists
+import com.kishan.adshield.shizuku.ShizukuManager
 import com.kishan.adshield.ui.theme.AdShieldColors
 import com.kishan.adshield.util.AdShieldPreferences
 import com.kishan.adshield.util.SettingsBackup
@@ -93,6 +95,8 @@ fun PrivacyToolsCard() {
     var selectorsUrl by remember { mutableStateOf(AdShieldPreferences.getSelectorsUrl(context)) }
     var selectorsValid by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
+    var showBgFirewallDialog by remember { mutableStateOf(false) }
+    val shizukuState by ShizukuManager.stateFlow.collectAsStateWithLifecycle()
     var canSelfToggle by remember { mutableStateOf(AccessibilityToggler.canWriteSecureSettings(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -319,6 +323,29 @@ fun PrivacyToolsCard() {
                 style = MaterialTheme.typography.bodySmall, color = Muted
             )
             if (!canSelfToggle) {
+                if (shizukuState == ShizukuManager.State.READY) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val ok = ShizukuManager.grantWriteSecureSettings(context)
+                                canSelfToggle = AccessibilityToggler.canWriteSecureSettings(context)
+                                status = if (ok && canSelfToggle) {
+                                    "WRITE_SECURE_SETTINGS granted via Shizuku!"
+                                } else {
+                                    "Could not grant permission via Shizuku."
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AdShieldColors.Emerald),
+                        border = BorderStroke(1.dp, Color(0xFF1B432E))
+                    ) {
+                        Text("Grant automatically via Shizuku", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(AccessibilityToggler.ADB_COMMAND, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFF80F0FF),
                     modifier = Modifier.clickable {
@@ -328,7 +355,32 @@ fun PrivacyToolsCard() {
                     })
                 Text("(tap the command to copy it)", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
+
+            if (shizukuState == ShizukuManager.State.READY) {
+                Divider()
+                Text("Per-app Background Firewall (Shizuku)", fontWeight = FontWeight.Bold, color = Strong)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Restrict noisy tracker apps from running in the background (reversible RUN_ANY_IN_BACKGROUND appops toggle).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showBgFirewallDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                    border = BorderStroke(1.dp, Color(0xFF1E3250))
+                ) {
+                    Text("Manage Background Restrictions", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
+    }
+
+    if (showBgFirewallDialog) {
+        BackgroundFirewallDialog(onDismiss = { showBgFirewallDialog = false })
     }
 }
 
@@ -336,8 +388,11 @@ fun PrivacyToolsCard() {
 @Composable
 fun PrivateDnsWarning(isVpnRunning: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shizukuState by ShizukuManager.stateFlow.collectAsStateWithLifecycle()
     var dismissed by remember { mutableStateOf(false) }
-    val mode = remember(isVpnRunning) {
+    var fixed by remember { mutableStateOf(false) }
+    val mode = remember(isVpnRunning, fixed) {
         try { Settings.Global.getString(context.contentResolver, "private_dns_mode") } catch (_: Exception) { null }
     }
     if (isVpnRunning && mode == "hostname" && !dismissed) {
@@ -347,11 +402,29 @@ fun PrivateDnsWarning(isVpnRunning: Boolean, modifier: Modifier = Modifier) {
             border = BorderStroke(1.dp, Color(0xFFFF8A3D)),
             modifier = modifier.padding(12.dp).fillMaxWidth().clickable { dismissed = true }
         ) {
-            Text(
-                "Private DNS is set to a fixed provider, so Android sends DNS around AdShield and ads are NOT filtered. " +
-                    "Set Settings → Network → Private DNS to Off or Automatic. (Tap to dismiss)",
-                color = Color(0xFFFFD2B0), fontSize = 12.sp, modifier = Modifier.padding(12.dp)
-            )
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Private DNS is set to a fixed provider, so Android sends DNS around AdShield and ads are NOT filtered. " +
+                        "Set Settings → Network → Private DNS to Off or Automatic. (Tap to dismiss)",
+                    color = Color(0xFFFFD2B0), fontSize = 12.sp
+                )
+                if (shizukuState == ShizukuManager.State.READY) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                if (ShizukuManager.setPrivateDnsMode(context, "opportunistic")) {
+                                    fixed = true
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AdShieldColors.Emerald),
+                        border = BorderStroke(1.dp, AdShieldColors.Emerald)
+                    ) {
+                        Text("Fix via Shizuku (Set Automatic)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
         }
     }
 }
@@ -409,6 +482,63 @@ fun OemAdsCard() {
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { showAll = !showAll }) {
                     Text(if (showAll) "Show only my phone's list" else "Show all phone-maker lists", fontSize = 12.sp, color = Accent)
+                }
+            }
+
+            // Optional Shizuku feature: disable/re-enable installed OEM ad/telemetry system apps directly
+            val shizukuState by ShizukuManager.stateFlow.collectAsStateWithLifecycle()
+            if (shizukuState == ShizukuManager.State.READY) {
+                val installedOemApps = remember {
+                    OemAdPackages.forDevice(Build.MANUFACTURER, Build.BRAND).filter { oem ->
+                        try {
+                            context.packageManager.getPackageInfo(oem.packageName, 0)
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                }
+                if (installedOemApps.isNotEmpty()) {
+                    var disabledMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+                    var oemStatus by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(installedOemApps) {
+                        val map = mutableMapOf<String, Boolean>()
+                        for (app in installedOemApps) {
+                            map[app.packageName] = ShizukuManager.isPackageDisabled(context, app.packageName)
+                        }
+                        disabledMap = map
+                    }
+                    Divider()
+                    Text("System ad packages (via Shizuku)", fontWeight = FontWeight.Bold, color = Strong)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Reversibly disables manufacturer ad/telemetry apps using pm disable-user (no PC needed).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Muted
+                    )
+                    installedOemApps.forEach { oem ->
+                        Spacer(Modifier.height(8.dp))
+                        val isDisabled = disabledMap[oem.packageName] == true
+                        ToggleRow(
+                            "${oem.label} (${if (isDisabled) "Disabled" else "Enabled"})",
+                            "${oem.packageName} — ${oem.note}",
+                            isDisabled
+                        ) { shouldDisable ->
+                            scope.launch {
+                                val ok = ShizukuManager.setPackageEnabled(context, oem.packageName, !shouldDisable)
+                                if (ok) {
+                                    disabledMap = disabledMap + (oem.packageName to shouldDisable)
+                                    oemStatus = "${oem.label} ${if (shouldDisable) "disabled" else "re-enabled"}."
+                                } else {
+                                    oemStatus = "Failed to change ${oem.label}."
+                                }
+                            }
+                        }
+                    }
+                    oemStatus?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Accent)
+                    }
                 }
             }
         }

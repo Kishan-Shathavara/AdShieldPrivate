@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         BlocklistSyncWorker.schedule12HourSync(applicationContext)
+        com.kishan.adshield.shizuku.ShizukuManager.initialize(applicationContext)
         NetworkResetMonitor.syncWithPreferences(applicationContext)
         handleOpenTabIntent(intent)
 
