@@ -38,6 +38,8 @@ object AdShieldPreferences {
     private const val KEY_AUTO_RESET_COUNT = "key_auto_reset_count"
     private const val KEY_AUTO_RESET_LAST_TS = "key_auto_reset_last_ts"
     private const val KEY_ML_SENSITIVITY = "key_ml_sensitivity"
+    private const val KEY_AUTO_UPDATE_CHECK = "key_auto_update_check"
+    private const val KEY_LAST_NOTIFIED_UPDATE_TAG = "key_last_notified_update_tag"
 
     val AUTO_RESET_DURATION_OPTIONS = com.kishan.adshield.network.NetworkResetPolicy.DURATION_OPTIONS
     const val DEFAULT_AUTO_RESET_WAIT_SEC = com.kishan.adshield.network.NetworkResetPolicy.DEFAULT_WAIT_BEFORE_ON_SEC
@@ -345,4 +347,17 @@ object AdShieldPreferences {
         ML_SENSITIVITY_STRICT -> com.kishan.adshield.security.OnDeviceRiskModel.URL_THRESHOLD_STRICT
         else -> com.kishan.adshield.security.OnDeviceRiskModel.URL_THRESHOLD_BALANCED
     }
+
+    /** Periodic background update check (runs inside the 12-hour sync worker when a token is built in). */
+    fun isAutoUpdateCheckEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+
+    fun setAutoUpdateCheckEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit().putBoolean(KEY_AUTO_UPDATE_CHECK, enabled).apply()
+
+    fun getLastNotifiedUpdateTag(context: Context): String =
+        prefs(context).getString(KEY_LAST_NOTIFIED_UPDATE_TAG, "") ?: ""
+
+    fun setLastNotifiedUpdateTag(context: Context, tag: String) =
+        prefs(context).edit().putString(KEY_LAST_NOTIFIED_UPDATE_TAG, tag).apply()
 }

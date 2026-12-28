@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -20,6 +22,19 @@ android {
         // installs cleanly over the previous one. Local builds fall back to 100.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
         versionName = "3.4.0"
+
+        // Read optional update token from CI env var or gitignored local.properties (never hardcode in source).
+        val localProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        val githubUpdateToken = (System.getenv("GITHUB_UPDATE_TOKEN")
+            ?: System.getenv("UPDATE_TOKEN")
+            ?: localProps.getProperty("UPDATE_TOKEN")
+            ?: localProps.getProperty("GITHUB_UPDATE_TOKEN")
+            ?: "").trim()
+        val escapedToken = githubUpdateToken.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"$escapedToken\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -68,6 +83,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

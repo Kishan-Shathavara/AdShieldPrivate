@@ -64,6 +64,12 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
     var mlSensitivity by remember { mutableStateOf(AdShieldPreferences.getMlSensitivity(context)) }
     var updateCheckStatus by remember { mutableStateOf<UpdateChecker.CheckResult?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var autoUpdateCheck by remember { mutableStateOf(AdShieldPreferences.isAutoUpdateCheckEnabled(context)) }
+    var isDownloadingApk by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableIntStateOf(0) }
+    var downloadedApk by remember { mutableStateOf<java.io.File?>(null) }
+    var downloadError by remember { mutableStateOf<String?>(null) }
+    var installStatus by remember { mutableStateOf<String?>(null) }
     var isYtMuteEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAutoMuteEnabled(context)) }
     var isYtAdCenterBlockEnabled by remember { mutableStateOf(AdShieldPreferences.isYtAdCenterBlockEnabled(context)) }
     var isAutoStartEnabled by remember { mutableStateOf(AdShieldPreferences.isAutoStartEnabled(context)) }
@@ -672,6 +678,37 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
                     Text("• Privacy Guarantee: 100% Local On-Device Filtering (Zero External Telemetry)", style = MaterialTheme.typography.bodySmall, color = Color(0xFFCBD5E1))
 
                     Spacer(Modifier.height(4.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF19253B)))
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        "UPDATES",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp,
+                        color = Color(0xFF00E5FF)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Notify on new updates", fontWeight = FontWeight.Bold, color = Color(0xFFF1F5F9), fontSize = 13.sp)
+                            Text("Checks every 12 hours in the background.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF94A3B8))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = autoUpdateCheck,
+                            onCheckedChange = {
+                                autoUpdateCheck = it
+                                AdShieldPreferences.setAutoUpdateCheckEnabled(context, it)
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF030712), checkedTrackColor = Color(0xFF00E5FF))
+                        )
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -681,16 +718,14 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
                                 scope.launch {
                                     isCheckingUpdate = true
                                     updateCheckStatus = null
-                                    val versionCode = try {
-                                        val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode.toInt()
-                                        else @Suppress("DEPRECATION") info.versionCode
-                                    } catch (_: Exception) { 0 }
-                                    updateCheckStatus = UpdateChecker.checkLatestRelease(versionCode)
+                                    downloadedApk = null
+                                    downloadError = null
+                                    installStatus = null
+                                    updateCheckStatus = UpdateChecker.checkLatestRelease(context, notifyIfNew = true)
                                     isCheckingUpdate = false
                                 }
                             },
-                            enabled = !isCheckingUpdate,
+                            enabled = !isCheckingUpdate && !isDownloadingApk,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00E5FF)),
@@ -704,28 +739,132 @@ fun SettingsTab(bypassedAppsCount: Int, onOpenAppBypass: () -> Unit) {
 
                     when (val r = updateCheckStatus) {
                         is UpdateChecker.CheckResult.UpdateAvailable -> {
-                            Text(
-                                "Update available: ${r.title}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF00E676)
-                            )
-                            Button(
-                                onClick = {
-                                    try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.htmlUrl)))
-                                    } catch (_: Exception) {}
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color(0xFF01240F)),
+                            Surface(
+                                color = Color(0xFF071D1A),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.6f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Open Latest Release", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Latest Update: ${r.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF00E676)
+                                    )
+                                    val meta = buildString {
+                                        append("Tag: ${r.tagName}")
+                                        if (r.apkSizeBytes > 0) append(" • ${UpdateChecker.formatSizeMb(r.apkSizeBytes)}")
+                                        if (r.expectedSha256 != null) append(" • SHA-256 verified")
+                                    }
+                                    Text(meta, style = MaterialTheme.typography.labelSmall, color = Color(0xFFCBD5E1))
+
+                                    if (isDownloadingApk) {
+                                        if (downloadProgress >= 0) {
+                                            LinearProgressIndicator(
+                                                progress = { downloadProgress / 100f },
+                                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                                color = Color(0xFF00E676),
+                                                trackColor = Color(0xFF141F32)
+                                            )
+                                            Text("Downloading APK... $downloadProgress%", fontSize = 11.sp, color = Color(0xFF80F0FF))
+                                        } else {
+                                            LinearProgressIndicator(
+                                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                                color = Color(0xFF00E676),
+                                                trackColor = Color(0xFF141F32)
+                                            )
+                                            Text("Downloading APK...", fontSize = 11.sp, color = Color(0xFF80F0FF))
+                                        }
+                                    }
+
+                                    val readyApk = downloadedApk
+                                    if (readyApk != null && readyApk.exists()) {
+                                        Button(
+                                            onClick = {
+                                                when (val ir = UpdateChecker.installApk(context, readyApk)) {
+                                                    UpdateChecker.InstallResult.Launched -> installStatus = "Installer opened."
+                                                    UpdateChecker.InstallResult.NeedsPermission -> {
+                                                        installStatus = "Allow 'Install unknown apps' for AdShield, then tap Install APK again."
+                                                        UpdateChecker.openInstallPermissionSettings(context)
+                                                    }
+                                                    is UpdateChecker.InstallResult.Error -> installStatus = ir.message
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color(0xFF01240F)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Install APK", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    isDownloadingApk = true
+                                                    downloadProgress = 0
+                                                    downloadError = null
+                                                    installStatus = null
+                                                    when (val dr = UpdateChecker.downloadApk(context, r) { pct -> downloadProgress = pct }) {
+                                                        is UpdateChecker.DownloadResult.Success -> {
+                                                            downloadedApk = dr.apkFile
+                                                            when (val ir = UpdateChecker.installApk(context, dr.apkFile)) {
+                                                                UpdateChecker.InstallResult.Launched -> installStatus = "Downloaded & launched installer."
+                                                                UpdateChecker.InstallResult.NeedsPermission -> {
+                                                                    installStatus = "Downloaded! Allow 'Install unknown apps', then tap Install APK."
+                                                                    UpdateChecker.openInstallPermissionSettings(context)
+                                                                }
+                                                                is UpdateChecker.InstallResult.Error -> installStatus = ir.message
+                                                            }
+                                                        }
+                                                        is UpdateChecker.DownloadResult.Error -> downloadError = dr.message
+                                                    }
+                                                    isDownloadingApk = false
+                                                }
+                                            },
+                                            enabled = !isDownloadingApk && r.apkApiUrl != null,
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676), contentColor = Color(0xFF01240F)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                if (r.apkApiUrl != null) "Download APK" else "No APK Asset Found",
+                                                fontWeight = FontWeight.Black,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+
+                                    downloadError?.let {
+                                        Text("Download error: $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF8A80))
+                                    }
+                                    installStatus?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF80F0FF))
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            try {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.htmlUrl)))
+                                            } catch (_: Exception) {}
+                                        },
+                                        modifier = Modifier.align(Alignment.End)
+                                    ) {
+                                        Text("Open release page in browser", fontSize = 11.sp, color = Color(0xFF80F0FF))
+                                    }
+                                }
                             }
                         }
                         is UpdateChecker.CheckResult.UpToDate -> {
                             Text(
-                                "Up to date (latest release: ${r.tagName}).",
+                                "Up to date (latest: ${r.title}).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF80F0FF)
                             )

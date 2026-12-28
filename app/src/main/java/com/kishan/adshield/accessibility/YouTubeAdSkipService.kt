@@ -916,7 +916,7 @@ class YouTubeAdSkipService : AccessibilityService() {
         swipedPage: Boolean,
         onResult: (Boolean, String) -> Unit
     ) {
-        val delayMs = if (attempt == 0) 650L else 550L
+        val delayMs = if (attempt == 0) 850L else 650L
         mainHandler.postDelayed({
             if (!airplaneToggleInFlight) return@postDelayed
 
@@ -925,39 +925,52 @@ class YouTubeAdSkipService : AccessibilityService() {
                 return@postDelayed
             }
 
-            val clicked = tryClickAirplaneTileInWindows()
-            if (clicked) {
+            val hit = tryClickAirplaneTileInWindows(preferTap = attempt >= 2)
+            if (hit.clicked) {
                 // Allow SystemUI/modem to flip Settings.Global, verify, then close the shade.
                 mainHandler.postDelayed({
                     val ok = AirplaneModeToggler.isAirplaneModeOn(applicationContext) == enable
-                    val msg = if (ok) {
-                        "Airplane Mode ${if (enable) "ON" else "OFF"}"
+                    if (ok) {
+                        finishAirplaneToggle(true, "Airplane Mode ${if (enable) "ON" else "OFF"}", onResult)
+                    } else if (hit.bounds != null && !hit.usedGestureTap) {
+                        // MIUI Control Center sometimes accepts ACTION_CLICK without toggling; tap bounds once.
+                        val tapped = tapCenter(hit.bounds)
+                        mainHandler.postDelayed({
+                            val okAfterTap = AirplaneModeToggler.isAirplaneModeOn(applicationContext) == enable
+                            val msg = when {
+                                okAfterTap -> "Airplane Mode ${if (enable) "ON" else "OFF"}"
+                                tapped -> "Tapped tile (${hit.detail}) but Airplane Mode did not change"
+                                else -> "Tile found (${hit.detail}) but tap failed"
+                            }
+                            finishAirplaneToggle(okAfterTap, msg, onResult)
+                        }, airplaneToggleToken, 700L)
                     } else {
-                        "Tile clicked but Airplane Mode did not change"
+                        finishAirplaneToggle(false, "Tile clicked (${hit.detail}) but Airplane Mode did not change", onResult)
                     }
-                    finishAirplaneToggle(ok, msg, onResult)
-                }, airplaneToggleToken, 550L)
+                }, airplaneToggleToken, 650L)
                 return@postDelayed
             }
 
             when {
                 attempt == 0 -> {
-                    // Some OEMs (OneUI/MIUI) open the notification shade on the first call; try QS again.
+                    // MIUI / OneUI often open notifications first or use a top-right pull for Control Center.
                     try { performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) } catch (_: Exception) {}
                     attemptFindAndClickAirplaneTile(enable, attempt = 1, swipedPage = swipedPage, onResult = onResult)
+                }
+                attempt == 1 -> {
+                    // MIUI 12+ Control Center fallback: swipe down from the top-right corner.
+                    performControlCenterSwipeDown()
+                    attemptFindAndClickAirplaneTile(enable, attempt = 2, swipedPage = swipedPage, onResult = onResult)
                 }
                 !swipedPage -> {
                     // Try scrolling Quick Settings horizontally once in case Airplane tile is on page 2.
                     performQsSwipeLeft()
-                    attemptFindAndClickAirplaneTile(enable, attempt = 2, swipedPage = true, onResult = onResult)
-                }
-                attempt < 3 -> {
                     attemptFindAndClickAirplaneTile(enable, attempt = 3, swipedPage = true, onResult = onResult)
                 }
                 else -> {
                     finishAirplaneToggle(
                         false,
-                        "Airplane Mode tile not found in Quick Settings",
+                        "Airplane tile not found (${hit.detail}). Ensure it is on Quick Settings / Control Center.",
                         onResult
                     )
                 }
@@ -977,10 +990,25 @@ class YouTubeAdSkipService : AccessibilityService() {
         onResult(ok, message)
     }
 
+    private fun performControlCenterSwipeDown() {
+        try {
+            val dm = resources.displayMetrics
+            val x = dm.widthPixels * 0.85f
+            val path = Path().apply {
+                moveTo(x, dm.heightPixels * 0.02f)
+                lineTo(x, dm.heightPixels * 0.45f)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 320L))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {}
+    }
+
     private fun performQsSwipeLeft() {
         try {
             val dm = resources.displayMetrics
-            val y = dm.heightPixels * 0.30f
+            val y = dm.heightPixels * 0.35f
             val path = Path().apply {
                 moveTo(dm.widthPixels * 0.85f, y)
                 lineTo(dm.widthPixels * 0.15f, y)
@@ -992,16 +1020,38 @@ class YouTubeAdSkipService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
+    private fun tapCenter(bounds: Rect): Boolean {
+        if (bounds.isEmpty || bounds.centerX() <= 0 || bounds.centerY() <= 0) return false
+        return try {
+            val path = Path().apply {
+                moveTo(bounds.centerX().toFloat(), bounds.centerY().toFloat())
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private data class TileHit(
+        val clicked: Boolean,
+        val usedGestureTap: Boolean,
+        val bounds: Rect?,
+        val detail: String
+    )
+
     @Suppress("DEPRECATION")
-    private fun tryClickAirplaneTileInWindows(): Boolean {
+    private fun tryClickAirplaneTileInWindows(preferTap: Boolean): TileHit {
         val winRoots = mutableListOf<AccessibilityNodeInfo>()
         try {
             val wList = windows
             if (wList != null) {
                 for (w in wList) {
                     val r = w.root ?: continue
-                    val pkg = r.packageName?.toString()
-                    if (pkg == "com.android.systemui" || pkg == null) {
+                    val pkg = r.packageName?.toString()?.lowercase()
+                    if (pkg == null || pkg.contains("systemui")) {
                         winRoots.add(r)
                     } else {
                         try { r.recycle() } catch (_: Exception) {}
@@ -1014,40 +1064,35 @@ class YouTubeAdSkipService : AccessibilityService() {
         }
 
         val owned = ArrayList<AccessibilityNodeInfo>()
-        var targetToClick: AccessibilityNodeInfo? = null
+        var matchedNode: AccessibilityNodeInfo? = null
+        var visited = 0
+        var lastPkg = "none"
         try {
             val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
             for (r in winRoots) {
                 owned.add(r)
+                lastPkg = r.packageName?.toString() ?: lastPkg
                 queue.add(r to 0)
             }
-            var visited = 0
-            while (queue.isNotEmpty() && visited < 400 && targetToClick == null) {
+            while (queue.isNotEmpty() && visited < 800 && matchedNode == null) {
                 val (node, depth) = queue.removeFirst()
                 visited++
-                val text = node.text?.toString()
-                val desc = node.contentDescription?.toString()
-                val cls = node.className?.toString() ?: ""
+                val text = node.text?.toString()?.trim()
+                val desc = node.contentDescription?.toString()?.trim()
+                val viewId = node.viewIdResourceName?.lowercase() ?: ""
 
-                // Avoid matching generic notification text; prefer clickable tiles/switches/buttons.
-                val labelMatches = NetworkResetPolicy.isAirplaneTileLabel(desc) ||
-                    NetworkResetPolicy.isAirplaneTileLabel(text)
-                if (labelMatches) {
-                    val isTileLike = node.isClickable ||
-                        cls.contains("Switch", ignoreCase = true) ||
-                        cls.contains("Button", ignoreCase = true) ||
-                        cls.contains("Tile", ignoreCase = true) ||
-                        cls.contains("FrameLayout", ignoreCase = true) ||
-                        cls.contains("LinearLayout", ignoreCase = true)
-                    if (isTileLike) {
-                        val clickable = findClickableSelfOrAncestor(node, owned)
-                        if (clickable != null && isInsideSystemUi(clickable)) {
-                            targetToClick = clickable
-                            break
-                        }
-                    }
+                // Accept short labels or explicit airplane/flight QS resource IDs; skip long notification body text.
+                val shortLabelMatch =
+                    (desc != null && desc.length <= 45 && NetworkResetPolicy.isAirplaneTileLabel(desc)) ||
+                        (text != null && text.length <= 35 && NetworkResetPolicy.isAirplaneTileLabel(text))
+                val idMatch = (viewId.contains("airplane") || viewId.contains("flight")) &&
+                    (viewId.contains("tile") || viewId.contains("qs") || viewId.contains("control"))
+
+                if ((shortLabelMatch || idMatch) && isInsideSystemUi(node)) {
+                    matchedNode = node
+                    break
                 }
-                if (depth < 25) {
+                if (depth < 30) {
                     for (i in 0 until node.childCount) {
                         val c = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
                         owned.add(c)
@@ -1055,10 +1100,36 @@ class YouTubeAdSkipService : AccessibilityService() {
                     }
                 }
             }
-            return targetToClick?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+
+            if (matchedNode == null) {
+                return TileHit(false, false, null, "$visited nodes in $lastPkg")
+            }
+
+            val clickable = findClickableSelfOrAncestor(matchedNode, owned, maxSteps = 6)
+            val bounds = Rect()
+            (clickable ?: matchedNode).getBoundsInScreen(bounds)
+            val label = matchedNode.contentDescription?.toString()
+                ?: matchedNode.text?.toString()
+                ?: matchedNode.viewIdResourceName
+                ?: "tile"
+
+            // On MIUI Control Center fallback attempts, or when no clickable ancestor exists, tap center directly.
+            if (preferTap || clickable == null) {
+                val tapped = tapCenter(bounds)
+                if (tapped) return TileHit(true, true, bounds, label)
+            }
+
+            val clicked = clickable?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            if (clicked) {
+                return TileHit(true, false, bounds, label)
+            }
+
+            // Final fallback if ACTION_CLICK returned false.
+            val tapped = tapCenter(bounds)
+            return TileHit(tapped, tapped, bounds, label)
         } catch (e: Exception) {
             Log.w(TAG, "Error clicking Airplane tile: ${e.message}")
-            return false
+            return TileHit(false, false, null, "error: ${e.message}")
         } finally {
             for (n in owned) {
                 try { n.recycle() } catch (_: Exception) {}
@@ -1067,18 +1138,19 @@ class YouTubeAdSkipService : AccessibilityService() {
     }
 
     private fun isInsideSystemUi(node: AccessibilityNodeInfo): Boolean {
-        val pkg = node.packageName?.toString() ?: return true
-        return pkg == "com.android.systemui"
+        val pkg = node.packageName?.toString()?.lowercase() ?: return true
+        return pkg.contains("systemui")
     }
 
     private fun findClickableSelfOrAncestor(
         node: AccessibilityNodeInfo,
-        owned: MutableList<AccessibilityNodeInfo>
+        owned: MutableList<AccessibilityNodeInfo>,
+        maxSteps: Int = 6
     ): AccessibilityNodeInfo? {
         if (node.isClickable && node.isEnabled) return node
         var curr = try { node.parent } catch (_: Exception) { null }
         var steps = 0
-        while (curr != null && steps < 4) {
+        while (curr != null && steps < maxSteps) {
             owned.add(curr)
             if (curr.isClickable && curr.isEnabled) return curr
             curr = try { curr.parent } catch (_: Exception) { null }

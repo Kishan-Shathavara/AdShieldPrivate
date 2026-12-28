@@ -14,6 +14,17 @@ class BlocklistSyncWorker(
         return try {
             BlocklistManager.initialize(applicationContext)
             BlocklistManager.syncAllRemoteHosts(applicationContext)
+            // Also check for new GitHub releases if enabled and token is built in.
+            if (com.kishan.adshield.util.AdShieldPreferences.isAutoUpdateCheckEnabled(applicationContext) &&
+                com.kishan.adshield.util.UpdateChecker.hasToken()
+            ) {
+                try {
+                    com.kishan.adshield.util.UpdateChecker.checkLatestRelease(
+                        context = applicationContext,
+                        notifyIfNew = true
+                    )
+                } catch (_: Exception) {}
+            }
             Result.success()
         } catch (e: Exception) {
             Result.retry()

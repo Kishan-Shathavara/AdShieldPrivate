@@ -69,11 +69,18 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+    }
+
+    private var requestedTabState = mutableIntStateOf(-1)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         BlocklistSyncWorker.schedule12HourSync(applicationContext)
         NetworkResetMonitor.syncWithPreferences(applicationContext)
+        handleOpenTabIntent(intent)
 
         setContent {
             AdShieldTheme {
@@ -81,9 +88,25 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    AdShieldApp()
+                    AdShieldApp(
+                        requestedTab = requestedTabState.intValue,
+                        onRequestedTabConsumed = { requestedTabState.intValue = -1 }
+                    )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOpenTabIntent(intent)
+    }
+
+    private fun handleOpenTabIntent(intent: Intent?) {
+        val tab = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
+        if (tab in 0..3) {
+            requestedTabState.intValue = tab
         }
     }
 }
@@ -95,7 +118,10 @@ data class InstalledAppItem(
 )
 
 @Composable
-fun AdShieldApp() {
+fun AdShieldApp(
+    requestedTab: Int = -1,
+    onRequestedTabConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember { AppDatabase.getInstance(context).dao() }
@@ -113,6 +139,12 @@ fun AdShieldApp() {
     val topTrackingApps by dao.getTopTrackingApps().collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(requestedTab) {
+        if (requestedTab in 0..3) {
+            selectedTab = requestedTab
+            onRequestedTabConsumed()
+        }
+    }
     var ruleCount by remember { mutableIntStateOf(BlocklistManager.getRuleCount()) }
     var bypassedAppsCount by remember { mutableIntStateOf(AdShieldPreferences.getBypassedApps(context).size) }
     var bypassDirty by remember { mutableStateOf(false) }
