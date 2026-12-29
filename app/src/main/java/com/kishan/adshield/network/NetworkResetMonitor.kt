@@ -115,13 +115,13 @@ object NetworkResetMonitor {
             cm.registerNetworkCallback(request, cb)
             callback = cb
             isMonitoring = true
-            statusFlow.value = "Monitoring mobile network"
+            statusFlow.value = "Auto-reset monitoring active"
             mainHandler.removeCallbacksAndMessages(pollToken)
             mainHandler.postDelayed(pollRunnable, pollToken, POLL_INTERVAL_MS)
             mainHandler.post { evaluateNetworkState() }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to register network callback: ${e.message}")
-            statusFlow.value = "Monitor failed: ${e.message}"
+            statusFlow.value = "Monitoring failed: ${e.message}"
         }
     }
 
@@ -144,7 +144,7 @@ object NetworkResetMonitor {
         } else {
             isResetting = false
             isResettingFlow.value = false
-            statusFlow.value = "Disabled"
+            statusFlow.value = "${if (AdShieldPreferences.isAutoResetNetworkEnabled(app)) "Auto-reset enabled" else "Auto-reset disabled"}"
         }
     }
 
