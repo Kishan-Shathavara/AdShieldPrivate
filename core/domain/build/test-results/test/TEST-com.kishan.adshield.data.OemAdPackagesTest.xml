@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.kishan.adshield.data.OemAdPackagesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T09:52:23.231Z" hostname="DESKTOP-D2C5P7D" time="0.006">
-  <properties/>
-  <testcase name="returnsXiaomiAdPackagesForPoco" classname="com.kishan.adshield.data.OemAdPackagesTest" time="0.005"/>
-  <testcase name="packageNamesAreValidAndUnique" classname="com.kishan.adshield.data.OemAdPackagesTest" time="0.001"/>
-  <testcase name="detectsMajorOemBrands" classname="com.kishan.adshield.data.OemAdPackagesTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

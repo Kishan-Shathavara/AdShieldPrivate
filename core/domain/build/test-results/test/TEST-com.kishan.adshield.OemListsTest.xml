@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.kishan.adshield.OemListsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-28T09:52:23.204Z" hostname="DESKTOP-D2C5P7D" time="0.009">
-  <properties/>
-  <testcase name="everyPresetIsHttpsAndWellFormed" classname="com.kishan.adshield.OemListsTest" time="0.004"/>
-  <testcase name="noPresetForStockOrUnlistedBrands" classname="com.kishan.adshield.OemListsTest" time="0.005"/>
-  <testcase name="detectsBrandFamilies" classname="com.kishan.adshield.OemListsTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

@@ -61,6 +61,7 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
     var searchQuery by remember { mutableStateOf("") }
     var bypassedSet by remember { mutableStateOf(AdShieldPreferences.getBypassedApps(context)) }
     var isLoading by remember { mutableStateOf(true) }
+    var quickStatus by remember { mutableStateOf<String?>(null) }
 
     val installedApps by produceState<List<InstalledAppItem>>(initialValue = emptyList()) {
         withContext(Dispatchers.IO) {
@@ -106,6 +107,12 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
     val filteredApps = installedApps.filter {
         searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) || it.packageName.contains(searchQuery, ignoreCase = true)
     }
+    val detectedBankingApps = remember(installedApps) {
+        BankingApps.findInstalled(installedApps.map { it.packageName }.toSet())
+    }
+    val missingBankingCount = remember(detectedBankingApps, bypassedSet) {
+        detectedBankingApps.count { it !in bypassedSet }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -149,6 +156,48 @@ fun AppBypassDialog(onDismiss: () -> Unit) {
                         unfocusedContainerColor = Color(0xFF0D1526)
                     )
                 )
+
+                if (!isLoading && detectedBankingApps.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val updated = bypassedSet + detectedBankingApps
+                            AdShieldPreferences.setBypassedApps(context, updated)
+                            val added = updated.size - bypassedSet.size
+                            bypassedSet = updated
+                            quickStatus = if (added > 0) {
+                                "Added $added banking/UPI app(s). Close & tap Restart VPN to apply."
+                            } else {
+                                "All ${detectedBankingApps.size} detected banking/UPI app(s) are already bypassed."
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = if (missingBankingCount > 0) Color(0xFF00E676) else Color(0xFF80F0FF)
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (missingBankingCount > 0) Color(0xFF00E676).copy(alpha = 0.6f) else Color(0xFF1E3250)
+                        )
+                    ) {
+                        Icon(Icons.Default.AccountBalance, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (missingBankingCount > 0) {
+                                "Bypass Banking & UPI Apps (+$missingBankingCount)"
+                            } else {
+                                "All Banking & UPI Apps Bypassed (${detectedBankingApps.size})"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    quickStatus?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFF00E676))
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
 

@@ -1,15 +1,35 @@
+# Build outputs (root and all modules, including :core:domain)
+build/
+**/build/
+.gradle/
+.kotlin/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ IDEA
 *.iml
-.gradle
-/local.properties
 /.idea/
-.DS_Store
-/build
-/app/build
-/captures
-.externalNativeBuild
-.cxx
+*.hprof
+
+# Local configuration & secrets (never commit)
 local.properties
-# Signing material must never be committed
 *.keystore
 *.jks
 keystore.properties
+google-services.json
+
+# Generated APKs / bundles / temporary artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Python helper scripts (scripts/train_risk_model.py)
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
