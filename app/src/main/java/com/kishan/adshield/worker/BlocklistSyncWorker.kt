@@ -19,10 +19,8 @@ class BlocklistSyncWorker(
             if (report.failed > 0) {
                 Log.w(TAG, "Blocklist sync partial failure: ${report.succeeded} ok, ${report.failed} failed")
             }
-            // Also check for new GitHub releases if enabled and token is built in.
-            if (com.kishan.adshield.util.AdShieldPreferences.isAutoUpdateCheckEnabled(applicationContext) &&
-                com.kishan.adshield.util.UpdateChecker.hasToken()
-            ) {
+            // Also check for new GitHub releases if enabled (public repo, no token required).
+            if (com.kishan.adshield.util.AdShieldPreferences.isAutoUpdateCheckEnabled(applicationContext)) {
                 try {
                     com.kishan.adshield.util.UpdateChecker.checkLatestRelease(
                         context = applicationContext,

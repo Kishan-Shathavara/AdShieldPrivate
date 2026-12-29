@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0a0c0d;
+  --color-carbon: #111517;
+  --color-graphite: #171c1f;
+  --color-steel: #252c31;
+  --color-chalk: #f1f0ea;
+  --color-ash: #9aa3a7;
+  --color-lime-signal: #c8ff3e;
+  --color-lime-deep: #9ed11f;
+  --color-glacier: #2ce6c5;
+  --color-amber-signal: #ffb547;
+  --color-coral-alert: #ff6259;
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-obsidian);
+    color: var(--color-chalk);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(200, 255, 62, 0.08), transparent 36%),
+      radial-gradient(circle at 88% 18%, rgba(44, 230, 197, 0.07), transparent 34%),
+      linear-gradient(180deg, #0a0c0d 0%, #0d1012 45%, #0a0c0d 100%);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Subtle architectural grid backdrop */
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(241, 240, 234, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(241, 240, 234, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Refined focus ring matching accent palette */
+:focus-visible {
+  outline: 2px solid var(--color-lime-signal);
+  outline-offset: 2px;
+}
+
+/* Infinite marquee ticker */
+@keyframes adshield-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: adshield-marquee 30s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Chamfered tactical card clip */
+.clip-chamfer {
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+}
+
+/* Diagonal amber hairline stripe accent for honest limits */
+.bg-hazard-lines {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 181, 71, 0.08),
+    rgba(255, 181, 71, 0.08) 6px,
+    transparent 6px,
+    transparent 16px
+  );
+}
+
+/* Hollow display numerals */
+.text-stroke-chalk {
+  -webkit-text-stroke: 1.5px rgba(241, 240, 234, 0.28);
+  color: transparent;
+}
+
+.text-stroke-lime {
+  -webkit-text-stroke: 1.5px rgba(200, 255, 62, 0.85);
+  color: transparent;
+}
+
+/* Subtle radar ring pulse */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Hide scrollbar on compact horizontal tab rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

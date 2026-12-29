@@ -131,6 +131,7 @@ fun AdShieldApp(
     val isVpnRunning by AdBlockVpnService.isRunningFlow.collectAsStateWithLifecycle()
     val isYtSkipEnabled by YouTubeAdSkipService.isServiceEnabledFlow.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val aiLogs by vm.aiLogs.collectAsStateWithLifecycle(initialValue = emptyList())
     val blockedCount by vm.blockedCount.collectAsStateWithLifecycle(initialValue = 0)
     val allowedCount by vm.allowedCount.collectAsStateWithLifecycle(initialValue = 0)
     val autoDetectedCount by vm.autoDetectedCount.collectAsStateWithLifecycle(initialValue = 0)
@@ -417,6 +418,8 @@ fun AdShieldApp(
                 )
                 1 -> LogsTab(
                     logs = logs,
+                    aiLogs = aiLogs,
+                    autoDetectedCount = autoDetectedCount,
                     onQuickToggleRule = { domain, currentlyBlocked ->
                         vm.quickToggleRule(domain, currentlyBlocked)
                     }

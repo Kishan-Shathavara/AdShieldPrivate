@@ -22,8 +22,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Private-repo-capable GitHub Releases updater with:
- *  - Optional fine-grained GitHub PAT (`Contents: Read-only`) for private repositories
+ * GitHub Releases updater for the public repository with:
  *  - DoH DNS fallback (via `Http.feeds` + `SmartDns`)
  *  - Push notification when a newer release is detected (deduped per release tag)
  *  - Direct APK download using GitHub's Asset API URL (`Accept: application/octet-stream`)
@@ -39,8 +38,6 @@ object UpdateChecker {
     private const val MAX_APK_BYTES = 150L * 1024 * 1024
     private const val CHANNEL_UPDATES = "adshield_updates_channel"
     private const val NOTIFICATION_ID_UPDATE = 2029
-
-    fun hasToken(): Boolean = BuildConfig.GITHUB_UPDATE_TOKEN.isNotBlank()
 
     sealed class CheckResult {
         data class UpdateAvailable(
@@ -148,26 +145,18 @@ object UpdateChecker {
         notifyIfNew: Boolean = false
     ): CheckResult = withContext(Dispatchers.IO) {
         val app = context.applicationContext ?: context
-        val token = BuildConfig.GITHUB_UPDATE_TOKEN.trim()
         try {
-            val reqBuilder = Request.Builder()
+            val req = Request.Builder()
                 .url(RELEASES_LATEST_API)
                 .header("Accept", "application/vnd.github+json")
                 .header("User-Agent", "AdShield-Private-UpdateChecker")
-            if (token.isNotEmpty()) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            }
-            Http.feeds.newCall(reqBuilder.build()).execute().use { resp ->
+                .build()
+            Http.feeds.newCall(req).execute().use { resp ->
                 when (resp.code) {
-                    401 -> return@withContext CheckResult.Error("Invalid or expired GitHub token (HTTP 401).")
-                    403 -> return@withContext CheckResult.Error("GitHub access denied or rate-limited (HTTP 403). Check token permission: Contents (Read-only).")
-                    404 -> return@withContext CheckResult.Error(
-                        if (token.isEmpty()) {
-                            "Update token not configured in this build (set UPDATE_TOKEN secret in GitHub Actions)."
-                        } else {
-                            "Release not found (HTTP 404). Verify UPDATE_TOKEN has Contents: Read-only access to AdShieldPrivate."
-                        }
+                    403 -> return@withContext CheckResult.Error(
+                        "GitHub API rate limit reached (HTTP 403). Please try again later."
                     )
+                    404 -> return@withContext CheckResult.Error("No published release found yet (HTTP 404).")
                 }
                 if (!resp.isSuccessful) {
                     return@withContext CheckResult.Error("GitHub returned HTTP ${resp.code}")
@@ -189,7 +178,7 @@ object UpdateChecker {
         }
     }
 
-    /** Downloads the APK directly from GitHub's Asset API URL (works for private repos with PAT). */
+    /** Downloads the APK directly from GitHub's Asset API URL. */
     suspend fun downloadApk(
         context: Context,
         update: CheckResult.UpdateAvailable,
@@ -200,7 +189,6 @@ object UpdateChecker {
         if (url.isNullOrBlank() || !AdShieldPreferences.isValidHttpsUrl(url)) {
             return@withContext DownloadResult.Error("No valid APK asset found in this release.")
         }
-        val token = BuildConfig.GITHUB_UPDATE_TOKEN.trim()
         val updatesDir = File(app.cacheDir, "updates").apply { mkdirs() }
         // Clean up stale APKs before downloading a new one.
         updatesDir.listFiles()?.forEach { old ->
@@ -211,14 +199,12 @@ object UpdateChecker {
         val tmp = File(updatesDir, "$fileName.part")
 
         try {
-            val reqBuilder = Request.Builder()
+            val req = Request.Builder()
                 .url(url)
                 .header("Accept", "application/octet-stream")
                 .header("User-Agent", "AdShield-Private-UpdateChecker")
-            if (token.isNotEmpty()) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            }
-            Http.feeds.newCall(reqBuilder.build()).execute().use { resp ->
+                .build()
+            Http.feeds.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     return@withContext DownloadResult.Error("Download failed (HTTP ${resp.code}).")
                 }

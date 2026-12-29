@@ -56,13 +56,21 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
-fun LogsTab(logs: List<DnsLog>, onQuickToggleRule: (String, Boolean) -> Unit) {
+fun LogsTab(
+    logs: List<DnsLog>,
+    aiLogs: List<DnsLog> = emptyList(),
+    autoDetectedCount: Int = 0,
+    onQuickToggleRule: (String, Boolean) -> Unit
+) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("ALL") }
     val platformLocale = LocalLocale.current.platformLocale
     val timeFormatter = remember(platformLocale) { SimpleDateFormat("HH:mm:ss", platformLocale) }
 
-    val filteredLogs = logs.filter {
+    // Query AI-DETECTED rows directly from Room when the AI chip is selected so older
+    // detections aren't hidden behind the 400-row mixed recent-logs window.
+    val sourceLogs = if (selectedFilter == "AI") aiLogs else logs
+    val filteredLogs = sourceLogs.filter {
         val matchesSearch = searchQuery.isBlank() || it.domain.contains(searchQuery, ignoreCase = true) || it.appName.contains(searchQuery, ignoreCase = true)
         val matchesFilter = when (selectedFilter) {
             "BLOCKED" -> it.isBlocked
@@ -126,10 +134,28 @@ fun LogsTab(logs: List<DnsLog>, onQuickToggleRule: (String, Boolean) -> Unit) {
 
         if (filteredLogs.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 24.dp)) {
                     Icon(Icons.Default.FilterList, contentDescription = null, tint = Color(0xFF334155), modifier = Modifier.size(36.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text("NO NETWORK ACTIVITY RECORDED", color = Color(0xFF64748B), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text(
+                        if (selectedFilter == "AI") "NO RECENT AI-DETECTED LOGS" else "NO NETWORK ACTIVITY RECORDED",
+                        color = Color(0xFF64748B),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    if (selectedFilter == "AI" && autoDetectedCount > 0) {
+                        val ruleLabel = if (autoDetectedCount == 1) "rule" else "rules"
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "$autoDetectedCount saved AI-detected $ruleLabel exist in the " +
+                                "Rules tab (logs may have been cleared or pruned).",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else {

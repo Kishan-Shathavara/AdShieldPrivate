@@ -10,7 +10,7 @@ A personal, no-telemetry Android ad blocker:
 - **On-device ML risk scorer** - a pure-Kotlin, 100% offline logistic regression model (`OnDeviceRiskModel.kt`) layered behind blocklists and heuristics for unknown domains & URLs, with tunable sensitivity (`Relaxed` / `Balanced` / `Strict`) and human-readable risk reasons in Traffic logs and the Quarantine screen.
 - **Auto reset network** - optional toggle that cycles Airplane Mode (or Mobile Data / Wi-Fi when Shizuku/Root is active) when mobile network or validated internet drops (ignored on Wi-Fi), with selectable wait/off delays (`5 / 10 / 15 / 20 / 30 / 45 s`), retry cap, daily counter, quiet notification, and a **Test reset** button.
 - **Optional Shizuku Support** - single master toggle under **ENGINE** that activates silent privileged mode when Shizuku is installed and running (works normally without Shizuku).
-- **Private-repo in-app updater** - uses build-time `UPDATE_TOKEN` (`BuildConfig.GITHUB_UPDATE_TOKEN`), DoH DNS fallback, 12-hour update notifications, direct APK download with SHA-256 verification, and `FileProvider` install launch.
+- **In-app updater** - checks public GitHub Releases with DoH DNS fallback, 12-hour update notifications, direct APK download with SHA-256 verification, and `FileProvider` install launch (no token required).
 - **Ad skipper** (accessibility service) for YouTube, YouTube Music, Spotify, Twitch and SoundCloud: skips skippable ads, swipes past Shorts ads, closes companion banners, runs YouTube's *My Ad Center* block flow, auto-mutes unskippable ads.
 - Pop-up / redirect protection via DNS feeds and Web Shield sandbox; system-wide Link Guardian phishing shield; optional (experimental) Facebook/Instagram sponsored-post skipper.
 - Compose UI (split into per-tab files with `MainViewModel`), Room, WorkManager (12-hour list sync), local-only crash log viewer, Quick Settings tiles, boot auto-start, and debug LeakCanary.
@@ -46,9 +46,9 @@ Under **ENGINE → Shizuku Support (Optional)**, one single toggle controls all 
 - **Auto-applied once when active:** `WRITE_SECURE_SETTINGS` self-grant, battery optimization exemption + `active` standby bucket, and switching conflicting fixed Private DNS (`hostname`) to Automatic (`opportunistic`).
 - **Unlocked controls:** silent Auto reset network modes (`Airplane` / `Mobile Data` / `Wi-Fi`), reversible OEM ad system package toggles (`Phone-maker ads`), and a per-app Background Firewall (`RUN_ANY_IN_BACKGROUND`).
 
-## Private-Repo In-App Updater (`UPDATE_TOKEN`)
+## In-App Updater (Public GitHub Releases)
 
-Store a fine-grained GitHub PAT (`Contents: Read-only`, scoped only to this repo) as repository secret **`UPDATE_TOKEN`** (never hardcoded in source). CI bakes it into `BuildConfig.GITHUB_UPDATE_TOKEN`; for local builds add `UPDATE_TOKEN=...` to gitignored `local.properties`.
+No token is required — the updater checks this public repository's `releases/latest` endpoint directly (no secrets baked into the APK).
 
 - Uses `SmartDns` (system DNS with DoH fallback via `cloudflare-dns.com` / `dns.google`).
 - Checks every 12 hours inside `BlocklistSyncWorker` when **Notify on new updates** is ON, and posts a notification once per new release tag.
@@ -100,6 +100,6 @@ YouTube changes its UI often (the Shorts/banner ids shipped as defaults are best
 
 ## Privacy
 
-No analytics, no ads, no accounts, and no background telemetry. The updater only contacts your private GitHub repository (`releases/latest`) using your read-only `UPDATE_TOKEN` when you tap **Check for Updates** or every 12 hours if **Notify on new updates** is enabled. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Uncaught crashes are stored locally in `filesDir/last_crash.txt` (view/copy/clear in **ENGINE → About**). Use *Export* in Settings to move your rules/feeds/settings between phones.
+No analytics, no ads, no accounts, and no background telemetry. The updater only contacts GitHub Releases (`releases/latest`) with no auth token when you tap **Check for Updates** or every 12 hours if **Notify on new updates** is enabled. DNS history is stored on-device only (plain SQLite), can be limited to blocked queries, is pruned automatically, and is excluded from Android backups. Uncaught crashes are stored locally in `filesDir/last_crash.txt` (view/copy/clear in **ENGINE → About**). Use *Export* in Settings to move your rules/feeds/settings between phones.
 
 See `CHANGELOG.md` for full release notes and recent changes.

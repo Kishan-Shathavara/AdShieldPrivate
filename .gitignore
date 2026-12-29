@@ -29,6 +29,12 @@ google-services.json
 __pycache__/
 *.py[cod]
 
+# Web SPA (web/)
+web/node_modules/
+web/dist/
+node_modules/
+dist/
+
 # OS metadata
 .DS_Store
 Thumbs.db

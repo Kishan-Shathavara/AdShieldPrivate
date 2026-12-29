@@ -57,6 +57,9 @@ interface AdShieldDao {
     @Query("SELECT * FROM dns_logs ORDER BY timestamp DESC LIMIT 400")
     fun getRecentLogs(): Flow<List<DnsLog>>
 
+    @Query("SELECT * FROM dns_logs WHERE reason = 'AI-DETECTED' ORDER BY timestamp DESC LIMIT 400")
+    fun getRecentAiLogs(): Flow<List<DnsLog>>
+
     // Accessibility ad-skips are stored as isBlocked rows too; keep them out of DNS statistics.
     @Query("SELECT COUNT(*) FROM dns_logs WHERE isBlocked = 1 AND reason != 'ACCESSIBILITY-SKIP'")
     fun getBlockedCount(): Flow<Int>

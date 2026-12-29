@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Dark Space Gradient -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#08142C" />
+      <stop offset="100%" stop-color="#030712" />
+    </radialGradient>
+
+    <!-- Outer Neon Cyan Glow -->
+    <filter id="neonCyanGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Emerald Checkmark Glow -->
+    <filter id="emeraldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Facet Gradients -->
+    <linearGradient id="shieldLeftFacet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#12244A" />
+      <stop offset="100%" stop-color="#0A1428" />
+    </linearGradient>
+
+    <linearGradient id="shieldRightFacet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3870" />
+      <stop offset="100%" stop-color="#112244" />
+    </linearGradient>
+
+    <linearGradient id="outerBevelLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B3363" />
+      <stop offset="100%" stop-color="#0D182E" />
+    </linearGradient>
+
+    <linearGradient id="outerBevelRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#244384" />
+      <stop offset="100%" stop-color="#14264C" />
+    </linearGradient>
+
+    <linearGradient id="checkGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00E676" />
+      <stop offset="100%" stop-color="#38EF7D" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)" />
+
+  <!-- Outer Neon Cyan Aura / Silhouette -->
+  <path d="M256 70 L396 130 C396 270 330 366 256 422 C182 366 116 270 116 130 Z"
+        fill="none"
+        stroke="#00E5FF"
+        stroke-width="14"
+        stroke-linejoin="round"
+        filter="url(#neonCyanGlow)" />
+
+  <!-- Outer Chiseled Bevel - Left -->
+  <path d="M256 78 L124 135 C124 266 186 358 256 412 L256 380 C204 332 156 254 156 150 L256 107 Z"
+        fill="url(#outerBevelLeft)" />
+
+  <!-- Outer Chiseled Bevel - Right -->
+  <path d="M256 78 L388 135 C388 266 326 358 256 412 L256 380 C308 332 356 254 356 150 L256 107 Z"
+        fill="url(#outerBevelRight)" />
+
+  <!-- Inner Plate Left Facet -->
+  <path d="M256 107 L156 150 C156 254 204 332 256 380 Z"
+        fill="url(#shieldLeftFacet)" />
+
+  <!-- Inner Plate Right Facet -->
+  <path d="M256 107 L356 150 C356 254 308 332 256 380 Z"
+        fill="url(#shieldRightFacet)" />
+
+  <!-- Central Spine Glint -->
+  <line x1="256" y1="107" x2="256" y2="380" stroke="#00E5FF" stroke-width="2" stroke-opacity="0.4" />
+
+  <!-- Vibrant Emerald Verification Checkmark (Core Clean Deflector) -->
+  <path d="M232 296 L188 252 L210 230 L232 252 L302 182 L324 204 Z"
+        fill="url(#checkGradient)"
+        filter="url(#emeraldGlow)" />
+
+  <path d="M232 296 L188 252 L210 230 L232 252 L302 182 L324 204 Z"
+        fill="#FFFFFF"
+        opacity="0.25" />
+</svg>

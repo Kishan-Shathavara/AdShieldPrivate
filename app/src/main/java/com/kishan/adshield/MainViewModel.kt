@@ -31,6 +31,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = AppDatabase.getInstance(app).dao()
 
     val logs = dao.getRecentLogs()
+    val aiLogs = dao.getRecentAiLogs()
     val blockedCount = dao.getBlockedCount()
     val allowedCount = dao.getAllowedCount()
     val autoDetectedCount = dao.getAutoDetectedCount()
